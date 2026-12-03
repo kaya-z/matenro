@@ -18,7 +18,7 @@ MSDOS2_SRC=${MSDOS2_SRC:?} UASM=${UASM:?} sh "$ROOT/tools/build_dosbin2.sh" "$T/
 sh "$ROOT/tools/build_dosrun.sh" "$T/dr" "" "$T/d2" > /dev/null
 mkdir -p "$T/v0/dos"
 cp -r "$SIM09/os9/level2/cmds" "$T/v0/cmds"
-CMDS="cpm xrun reboot etime duo bdos bdostest xlink x0 cpp80 cc80 dos subsel kanjild gfx mand09 ball09 cube09"
+CMDS="cpm cc68 xrun reboot etime duo bdos bdostest xlink x0 cpp80 cc80 dos subsel kanjild gfx mand09 ball09 cube09"
 for n in $CMDS; do cp "$T/b/$n" "$T/v0/cmds/$n"; done
 python3 "$ROOT/tools/z80asm.py" "$ROOT/tests/cpm/hello.asm" -o "$T/v0/hello.com" > /dev/null
 for n in hello86 fileio86 line86; do
@@ -27,6 +27,7 @@ for n in hello86 fileio86 line86; do
 done
 nasm -f bin "$ROOT/os9/sub/sum8088.asm" -o "$T/v0/sum8088.bin"
 sh "$ROOT/tools/asm68k.sh" "$ROOT/os9/sub/sum68k.s" "$T/v0/sum68k.bin"
+for v in 1 2 3 4; do AS68K_FLAGS="--defsym VARIANT=$v" sh "$ROOT/tools/asm68k.sh" "$ROOT/os9/sub/bench68.s" "$T/v0/bench68_$v.bin"; done
 cp "$T/b/hello68.68k" "$T/b/cat68.68k" "$T/b/hello68r.68k" "$T/b/cat68r.68k" "$T/v0/"
 python3 "$ROOT/tools/z80asm.py" "$ROOT/tests/cpm/gdemo.asm" -o "$T/v0/gdemo.com" > /dev/null
 python3 "$ROOT/tools/z80asm.py" "$ROOT/tests/cpm/gdirect.asm" -o "$T/v0/gdirect.com" > /dev/null
@@ -72,7 +73,7 @@ dd if="$T/rom/os9v2_tn20k.rom" of="$OUT" bs=256 seek=1100 conv=notrunc status=no
     echo "send \"copy /v0/cmds/$n /d0/cmds/$n\\r\""; echo 'expect "OS9:"'
     echo "send \"attr /d0/cmds/$n e pe r pr\\r\""; echo 'expect "OS9:"'
   done
-  for f in hello.com hello86.cmd fileio86.cmd line86.cmd sum8088.bin sum68k.bin hello68.68k cat68.68k hello68r.68k cat68r.68k mand88.bin stars88.bin cube88.bin gdemo.com gdemo86.cmd gdirect.com gdirect86.cmd zloop.com; do
+  for f in hello.com hello86.cmd fileio86.cmd line86.cmd sum8088.bin sum68k.bin bench68_1.bin bench68_2.bin bench68_3.bin bench68_4.bin hello68.68k cat68.68k hello68r.68k cat68r.68k mand88.bin stars88.bin cube88.bin gdemo.com gdemo86.cmd gdirect.com gdirect86.cmd zloop.com; do
     echo "send \"del /d0/$f\\r\""; echo 'expect "OS9:"'
     echo "send \"copy /v0/$f /d0/$f\\r\""; echo 'expect "OS9:"'
   done
