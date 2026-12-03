@@ -37,3 +37,4 @@ core
 __pycache__/
 fpga/tn20k/test/xltest68.bin
 fpga/tn20k/test/xltest68.lst
+build_musashi

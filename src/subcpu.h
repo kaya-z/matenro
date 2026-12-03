@@ -65,6 +65,7 @@ typedef struct sub_cpu_ops {
 
 extern const sub_cpu_ops_t sub_cpu_z80;
 extern const sub_cpu_ops_t sub_cpu_i8088;
+extern const sub_cpu_ops_t sub_cpu_m68k;      /* only with HAVE_M68K (Makefile: Musashi in private/musashi_dl/src) */
 
 /* registry */
 const sub_cpu_ops_t *sub_cpu_find(const char *name);

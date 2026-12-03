@@ -473,6 +473,16 @@ dbgcall  leax  iobuf+64,u
          sta   ,x+
          bra   dbgout
 
+* -d: the result "=AL"
+dbgret   leax  iobuf+64,u
+         lda   #'='
+         sta   ,x+
+         lda   r_al,u
+         lbsr  puthex
+         lda   #C$CR
+         sta   ,x+
+         lbra  dbgout
+
 * A -> two hex digits at ,X+
 puthex   pshs  a
          lsra
@@ -502,6 +512,12 @@ dn_1     lda   ,y+
          bne   dn_1
          lda   #'>'
          sta   ,x+
+         lda   fcb+F_R2,u
+         lbsr  puthex
+         lda   fcb+F_R1,u
+         lbsr  puthex
+         lda   fcb+F_R0,u
+         lbsr  puthex
          lda   #C$CR
          sta   ,x+
 dbgout   leay  iobuf+64,u
@@ -1420,7 +1436,12 @@ f_unsup  lda   #$FF
 f_sdma   lda   parh,u
          ldb   parl,u
          std   doff,u
-         rts
+         lda   subty,u
+         cmpa  #3
+         bne   sdm9
+         ldd   rds,u                 CP/M-68K: the address is rds * 16 + parh:parl
+         std   dseg,u
+sdm9     rts
 
 f_sdmab  lda   parh,u
          ldb   parl,u
@@ -1607,10 +1628,21 @@ rs1      lslb
          rts
 
 * rec = random record number r1:r0 of the FCB; carry set if r2 != 0
-recrnd   lda   fcb+F_R1,u
+recrnd   lda   subty,u
+         cmpa  #3
+         beq   rr68
+         lda   fcb+F_R1,u
          ldb   fcb+F_R0,u
          std   rec,u
          tst   fcb+F_R2,u
+         beq   rr9
+         orcc  #1
+         rts
+* CP/M-68K: the random record number is r0 r1 r2, the most significant byte first
+rr68     lda   fcb+F_R1,u
+         ldb   fcb+F_R2,u
+         std   rec,u
+         tst   fcb+F_R0,u
          beq   rr9
          orcc  #1
          rts
@@ -2209,19 +2241,38 @@ f_wrrnd  lbsr  getfcb
 f_setrnd lbsr  getfcb
          lbsr  recseq
          ldd   rec,u
-         stb   fcb+F_R0,u
+         pshs  a
+         lda   subty,u
+         cmpa  #3
+         puls  a
+         lbne  sr68
+         stb   fcb+F_R2,u            CP/M-68K: r0 r1 r2, the most significant byte first
+         sta   fcb+F_R1,u
+         clr   fcb+F_R0,u
+         lbra  putfcb
+sr68     stb   fcb+F_R0,u
          sta   fcb+F_R1,u
          clr   fcb+F_R2,u
          lbra  putfcb
 
 * compute file size: the record count goes to r0 r1 r2
 f_fsize  lbsr  getfcb
-         lbsr  mkname
+         clr   tmp8,u
+* an open binary file: ask its path (a second open is refused, E$Share, when the first one is for update)
+         lda   fcb+F_PATH,u
+         beq   fs0
+         tst   fcb+F_SLOT,u
+         bne   fs0
+         sta   tmp8b,u
+         bra   fs00
+fs0      lbsr  mkname
          lda   #READ.
          leax  pname,u
          os9   I$Open
          lbcs  fo_err
          sta   tmp8b,u
+         inc   tmp8,u                we opened it: we close it
+fs00     lda   tmp8b,u
          ldb   #SS.Size
          pshs  u
          os9   I$GetStt
@@ -2229,8 +2280,11 @@ f_fsize  lbsr  getfcb
          puls  u
          std   posu,u
          stx   posx,u
+         tst   tmp8,u
+         beq   fs01
          lda   tmp8b,u
          os9   I$Close
+fs01
          ldd   posu,u
          addd  #127
          std   posu,u
@@ -2243,7 +2297,16 @@ fs1      ldd   posu,u
          rola                         A = (size+127) >> 7 low byte part, carry = bit 8
          ldb   posx+1,u
          rolb
-         sta   fcb+F_R0,u
+         pshs  a
+         lda   subty,u
+         cmpa  #3
+         puls  a
+         lbne  fz1
+         sta   fcb+F_R2,u            CP/M-68K: r0 r1 r2, the most significant byte first
+         stb   fcb+F_R1,u
+         clr   fcb+F_R0,u
+         lbra  putfcb
+fz1      sta   fcb+F_R0,u
          stb   fcb+F_R1,u
          clr   fcb+F_R2,u
          lbra  putfcb

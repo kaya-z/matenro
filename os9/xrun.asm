@@ -6,7 +6,8 @@
 *
 *   file   raw binary image of the sub CPU program
 *   -l=    load address in the sub CPU address space (hex, multiple of $100).
-*          Default 0 for the Z80, $400 for the 8088.  A Z80 program that is not loaded at 0
+*          Default 0 for the Z80, $400 for the 8088, $100 for the MC68008 (the vectors SSP = $000F0000, PC = load
+*          are put at address 0; with -l=0 the image has its own vectors).  A Z80 program that is not loaded at 0
 *          gets a JP at 0; an 8088 program gets a JMP FAR 0000:load at the reset vector FFFF0.
 *   n      (decimal 0-255) after the start: wait for the "ready" doorbell of the sub CPU, put n
 *          into mailbox byte 0, ring the doorbell, wait for the reply and print the mailbox
@@ -89,9 +90,14 @@ start    clr   haven,u
          lbeq  nosub
          sta   subtype,u
          cmpa  #2
-         bne   skip
+         bne   chk3
          lda   #$04
          sta   entry,u             8088: default load address $0400
+         bra   skip
+chk3     cmpa  #3
+         bne   skip
+         lda   #$01
+         sta   entry,u             MC68008: default load address $0100
 skip     lda   ,x+
          cmpa  #' '
          beq   skip
@@ -178,7 +184,7 @@ rdend    cmpb  #E$EOF
 * --- entry stub
          lda   subtype,u
          cmpa  #1
-         bne   is8088
+         bne   isnz
          ldd   entry,u
          beq   go                  Z80 starts at 0 anyway
          clra
@@ -189,6 +195,27 @@ rdend    cmpb  #E$EOF
          lda   entry+1,u
          sta   >XDAT
          lda   entry,u
+         sta   >XDAT
+         bra   go
+isnz     cmpa  #3
+         bne   is8088
+         ldd   entry,u
+         lbeq  go                  an image loaded at 0 has its own vectors
+         clra                      MC68008: the vectors at 0: SSP = $000F0000, PC = entry
+         ldx   #0
+         lbsr  setwin
+         clra
+         sta   >XDAT
+         lda   #$0F
+         sta   >XDAT
+         clra
+         sta   >XDAT
+         sta   >XDAT
+         sta   >XDAT
+         sta   >XDAT
+         lda   entry,u
+         sta   >XDAT
+         lda   entry+1,u
          sta   >XDAT
          bra   go
 is8088   lda   #127                the block with the reset vector FFFF0

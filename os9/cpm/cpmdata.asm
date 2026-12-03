@@ -8,6 +8,22 @@ argp     rmb   2                 argument text
 lin      rmb   3                 sub CPU linear address for rdsub / wrsub / setwin
 fcblin   rmb   3
 rqlin    rmb   3                 linear address of the request block
+ts68     rmb   3                 CP/M-68K: text start
+lt68     rmb   2                 text, data, bss sizes (low words)
+ld68     rmb   2
+lb68     rmb   2
+cn68     rmb   2
+ad68     rmb   3
+rf68     rmb   2                 relocation flag of the header (0 = relocation words follow)
+hts68    rmb   3                 text start of the header
+bias68   rmb   3                 load address - text start
+ls68     rmb   2                 size of the symbol table (low word)
+rc68     rmb   2                 relocation bytes left in the file
+rn68     rmb   2                 relocation bytes left in iobuf
+rp68     rmb   2                 pointer into iobuf
+wa68     rmb   3                 guest address of the word of the relocation word
+pend5    rmb   1                 the last relocation word was type 5 (upper word of a long)
+rb68     rmb   4                 a word or a long of the guest
 dseg     rmb   2                 DMA segment (0 for the Z80)
 doff     rmb   2                 DMA offset
 ptrp     rmb   2                 parameter of calcptr (big endian)

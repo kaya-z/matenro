@@ -13,6 +13,7 @@ OUT=$(cd "$OUT" && pwd)
 PYTHONUTF8=1 python3 "$ROOT/os9/cpm/mkshims.py" "$OUT/shims.inc"
 python3 "$ROOT/os9/gfx/mkfont.py" "$OS9DIR/../fpga/tn9k/rtl/font8x16.hex" "$OUT/gfxfont.inc"
 cd "$ROOT/os9"
+sh "$ROOT/tools/mkcpm68.sh" "$OUT" > /dev/null
 # a09 asks "Continue?" after errors and waits for a key: answer no
 echo n | "$A09" -I "$OS9DIR/nitros9-code/defs/" -I "$OUT/" -I "$ROOT/os9/cpm/" -I "$ROOT/os9/gfx/" -l "$OUT/cpm.lst" -o "$OUT/cpm" cpm/cpm.asm
 echo n | "$A09" -I "$OS9DIR/nitros9-code/defs/" -l "$OUT/xrun.lst" -o "$OUT/xrun" xrun.asm

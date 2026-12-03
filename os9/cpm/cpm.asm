@@ -55,6 +55,7 @@ name     fcs   /cpm/
          fcb   edition
 
          use   shims.inc
+         use   shim68.inc
 
 msgusage fcc   "usage: cpm [-b -d -k -p=dir -m=B:dir] file [arguments]"
          fcb   C$CR
@@ -81,6 +82,8 @@ start    stx   argp,u
          cmpa  #1
          beq   idok
          cmpa  #2
+         beq   idok
+         cmpa  #3
          lbne  nosub
 idok     sta   subty,u
          clr   xpath,u               the driver (xlink.asm): memory from OS-9, interrupt for the doorbell
@@ -184,6 +187,8 @@ opt9     leax  -1,x
          sta   path,u
          stx   argp,u                X is behind the file name
          lda   subty,u
+         cmpa  #3
+         lbeq  load68
          cmpa  #1
          lbne  load88
 * a CP/M-86 program (.CMD) for the Z80 would hang: say so (subsel 8088)
@@ -242,6 +247,10 @@ serve    lbsr  waitrq
          lbsr  dbgcall
 sv1
          lbsr  dispatch
+         tst   dbg,u
+         beq   sv2
+         lbsr  dbgret
+sv2
          lbsr  putrq
          tst   done,u
          beq   serve
@@ -326,6 +335,8 @@ getrq    ldd   rqlin+1,u
          lda   iobuf+2,u
          sta   parh,u
          lda   subty,u
+         cmpa  #3
+         lbeq  gr68
          cmpa  #2
          bne   gr1
          lda   iobuf+5,u             DS high
@@ -338,7 +349,10 @@ gr1      clr   rds,u
          rts
 
 * write the reply: AL BL BH AH, then the done flag
-putrq    ldd   rqlin+1,u
+putrq    lda   subty,u
+         cmpa  #3
+         lbeq  putrq68
+         ldd   rqlin+1,u
          addd  #8
          std   lin+1,u
          lda   rqlin,u
@@ -630,6 +644,8 @@ pf9      rts
 * header: 8 group descriptors of 9 bytes: form(1) length(2) abase(2) min(2) max(2); lengths in paragraphs.
 * 8080 model: one code group, CS = DS = ES = SS = 1000h, the code is loaded at 0100h, IP = 0100h.
 * small model: code group (form 1) loaded at 1000h:0000, data group (form 2) at 2000h:0100, DS = ES = SS = 2000h.
+         use   cpm68load.asm
+
 load88   leax  iobuf,u
          ldy   #128
          lda   path,u

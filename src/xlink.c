@@ -19,7 +19,11 @@
 /* ------------------------------------------------------------------ */
 /* registry of the pluggable CPUs                                      */
 /* ------------------------------------------------------------------ */
-static const sub_cpu_ops_t *const registry[] = { &sub_cpu_z80, &sub_cpu_i8088 };
+static const sub_cpu_ops_t *const registry[] = { &sub_cpu_z80, &sub_cpu_i8088,
+#ifdef HAVE_M68K
+    &sub_cpu_m68k,
+#endif
+};
 
 const sub_cpu_ops_t *sub_cpu_by_index(int i)
 {
@@ -191,7 +195,7 @@ xlink_t *xlink_create(machine_t *m, const char *name, uint32_t hz)
 
 void xlink_select(xlink_t *x, int id)
 {
-    const sub_cpu_ops_t *ops = sub_cpu_find(id == 1 ? "z80" : id == 2 ? "8088" : "");
+    const sub_cpu_ops_t *ops = sub_cpu_find(id == 1 ? "z80" : id == 2 ? "8088" : id == 3 ? "68008" : "");
     sub_bus_t bus;
     void *cpu;
     if (!ops || ops == x->ops) return;

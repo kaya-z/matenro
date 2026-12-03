@@ -5,12 +5,34 @@ CC      ?= gcc
 CFLAGS  ?= -O2 -g -Wall -Wextra -Wno-unused-parameter
 SRC      = src/m6809.c src/machine.c src/console.c src/net.c src/vdisk.c src/dbg.c src/dis6809.c \
            src/xlink.c src/z80.c src/i8088.c src/memtest.c src/main.c
-OBJ      = $(SRC:.c=.o)
+# the MC68008 sub CPU: Musashi (MIT, Karl Stenerud; git clone https://github.com/kstenerud/Musashi into private/musashi_dl/src); without it the simulator has no 68008
+MUSASHI  ?= private/musashi_dl/src
+MBUILD   = build_musashi
+ifneq ($(wildcard $(MUSASHI)/m68kcpu.c),)
+CFLAGS  += -DHAVE_M68K -I$(MUSASHI) -I$(MBUILD)
+SRC     += src/m68000.c
+MOBJ     = $(MBUILD)/m68kcpu.o $(MBUILD)/m68kops.o $(MBUILD)/m68kdasm.o $(MBUILD)/softfloat.o
+endif
+OBJ      = $(SRC:.c=.o) $(MOBJ)
 
 all: matenro
 
+$(MBUILD)/m68kmake: $(MUSASHI)/m68kmake.c
+	mkdir -p $(MBUILD)
+	$(CC) -O1 -o $@ $<
+$(MBUILD)/m68kops.h $(MBUILD)/m68kops.c: $(MBUILD)/m68kmake $(MUSASHI)/m68k_in.c
+	$(MBUILD)/m68kmake $(MBUILD) $(MUSASHI)/m68k_in.c
+$(MBUILD)/m68kops.o: $(MBUILD)/m68kops.c
+	$(CC) -O2 -w -I$(MUSASHI) -I$(MBUILD) -c -o $@ $<
+$(MBUILD)/m68kcpu.o: $(MUSASHI)/m68kcpu.c $(MBUILD)/m68kops.h
+	$(CC) -O2 -w -I$(MUSASHI) -I$(MBUILD) -c -o $@ $<
+$(MBUILD)/m68kdasm.o: $(MUSASHI)/m68kdasm.c $(MBUILD)/m68kops.h
+	$(CC) -O2 -w -I$(MUSASHI) -I$(MBUILD) -c -o $@ $<
+$(MBUILD)/softfloat.o: $(MUSASHI)/softfloat/softfloat.c
+	$(CC) -O2 -w -I$(MUSASHI)/softfloat -c -o $@ $<
+
 matenro: $(OBJ)
-	$(CC) $(CFLAGS) -o $@ $(OBJ)
+	$(CC) $(CFLAGS) -o $@ $(OBJ) -lm
 
 src/%.o: src/%.c src/*.h
 	$(CC) $(CFLAGS) -c -o $@ $<

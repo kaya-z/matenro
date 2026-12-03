@@ -26,6 +26,8 @@ for n in hello86 fileio86 line86; do
   python3 "$ROOT/tools/mkcmd.py" 8080 "$T/$n.bin" "$T/v0/$n.cmd"
 done
 nasm -f bin "$ROOT/os9/sub/sum8088.asm" -o "$T/v0/sum8088.bin"
+sh "$ROOT/tools/asm68k.sh" "$ROOT/os9/sub/sum68k.s" "$T/v0/sum68k.bin"
+cp "$T/b/hello68.68k" "$T/b/cat68.68k" "$T/b/hello68r.68k" "$T/b/cat68r.68k" "$T/v0/"
 python3 "$ROOT/tools/z80asm.py" "$ROOT/tests/cpm/gdemo.asm" -o "$T/v0/gdemo.com" > /dev/null
 python3 "$ROOT/tools/z80asm.py" "$ROOT/tests/cpm/gdirect.asm" -o "$T/v0/gdirect.com" > /dev/null
 python3 "$ROOT/tools/z80asm.py" "$ROOT/tests/cpm/zloop.asm" -o "$T/v0/zloop.com" > /dev/null
@@ -70,7 +72,7 @@ dd if="$T/rom/os9v2_tn20k.rom" of="$OUT" bs=256 seek=1100 conv=notrunc status=no
     echo "send \"copy /v0/cmds/$n /d0/cmds/$n\\r\""; echo 'expect "OS9:"'
     echo "send \"attr /d0/cmds/$n e pe r pr\\r\""; echo 'expect "OS9:"'
   done
-  for f in hello.com hello86.cmd fileio86.cmd line86.cmd sum8088.bin mand88.bin stars88.bin cube88.bin gdemo.com gdemo86.cmd gdirect.com gdirect86.cmd zloop.com; do
+  for f in hello.com hello86.cmd fileio86.cmd line86.cmd sum8088.bin sum68k.bin hello68.68k cat68.68k hello68r.68k cat68r.68k mand88.bin stars88.bin cube88.bin gdemo.com gdemo86.cmd gdirect.com gdirect86.cmd zloop.com; do
     echo "send \"del /d0/$f\\r\""; echo 'expect "OS9:"'
     echo "send \"copy /v0/$f /d0/$f\\r\""; echo 'expect "OS9:"'
   done
