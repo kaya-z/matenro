@@ -14,13 +14,14 @@ kaizen.txt - 改善した事項 (fpga/tn20k)
 * 外部のコア (private/ にダウンロードしたもの) は、元のファイルを変えずに、変換のスクリプト (tools/mk_ao68000.py) で、Gowin 用のコピーを作る。コアだけを、小さなプロジェクト (synth_ao68000/) で合成して、資源と Fmax を、SoC に組み込む前に測る。
 
 2026-12-02 (m68008_sub.v)
-- The wrapper of a 32 bit Wishbone core (ao68000) was tested first with a few hand-assembled instructions in a Verilator bench (sim/tb_m68k.v, make -C sim m68k), without an m68k assembler: opcodes are written as words in the bench.  Found: the core's microcode file is read by $readmemb from the current directory, so run the bench inside build_m68k.
-- The next beat of a burst is seen by the wrapper in the clock after ACK_I (the core updates ADR_O/SEL_O at the clock that samples ACK_I): the wrapper has an ACK state for that clock.
+* 32 ビットの Wishbone のコア (ao68000) の包み (ラッパー) は、m68k のアセンブラが無い段階で、手で組んだ数命令を、Verilator の試験 (sim/tb_m68k.v、make -C sim m68k) で先に確かめた。命令の符号は、試験の中にワードで書いた。注意: コアの microcode のファイルは、$readmemb が実行するディレクトリから読むので、試験は build_m68k の中で動かす。
+* バーストの次の拍の ADR_O と SEL_O は、ACK_I を受けたクロックで変わる。ラッパーは、その次のクロックで次の拍を見るので、ACK のための状態を 1 つ持たせた。
 
-2026-12-03 (the 68k assembler)
-- A hand-assembled program was checked against the assembler (binutils-m68k-linux-gnu, tools/asm68k.sh) by cmp: byte for byte the same, so the hand encoding of the first tests was right, and the source (os9/sub/sum68k.s) replaced the Python table.  gcc-m68k-linux-gnu does not install on this machine (gcc-12-m68k-linux-gnu is not found): the assembler and linker are enough for now.
+2026-12-03 (68k のアセンブラ)
+* 手で組んだプログラムを、アセンブラ (binutils-m68k-linux-gnu、tools/asm68k.sh) の出力と cmp で比べた。1 バイトも違わなかったので、最初の試験の手組みは正しかったことになる。ソース (os9/sub/sum68k.s) を作り、Python の表は外した。このマシンでは gcc-m68k-linux-gnu が入らない (gcc-12-m68k-linux-gnu が見つからない)。当面は、アセンブラとリンカで足りる。
 
-2026-12-04 (CP/M-68K: the simulator first)
-- The MC68008 had been tried on the board only: every step (SD writes, 5 minutes a run) found one fault.  A 68000 in the simulator (src/m68000.c, Musashi) found the same faults in two seconds, and two more that the board did not show at once (as68 needs `as68 -i as68init`, the random record number of CP/M-68K is big endian).  Rule: reproduce on the simulator first; the board only confirms.
-- The bss zeroing after the relocation wrote to the wrong place (the window had moved): a program with no bss (hello) hid it, a compiler did not.  Set the address again after every patch of the guest memory.
-- A reader that stays on the UART with `cat` gets stolen bytes when an old `cat` is still alive: look at `pgrep -x cat` before a log; set `stty raw -echo` every time.
+2026-12-04 (CP/M-68K: シミュレータを先に)
+* MC68008 の確認を実機だけでやっていた間は、1 回 (SD の書き込みと実行) で 5 分かかり、1 回に 1 つの不具合しか見つからなかった。シミュレータに 68000 (src/m68000.c、Musashi) を足したら、同じ不具合が 2 秒で再現でき、さらに 2 つ (as68 は `as68 -i as68init` で記号表を作る。CP/M-68K のランダムレコード番号は上位バイトが先) が、すぐに見つかった。ルール: 先にシミュレータで再現する。実機は、確認だけに使う。
+* 再配置のあとの bss のゼロ埋めが、別の場所に書いていた (窓の位置が動いていた)。bss の無い hello では隠れ、コンパイラで初めて出た。ゲストのメモリを書き換えたら、そのたびに、アドレスを設定し直す。
+* UART を `cat` で読み続けると、古い `cat` が残っているときにバイトを奪われる。ログを取る前に `pgrep -x cat` で確かめ、毎回 `stty raw -echo` を設定する。
+* `cpm` は、Z80 に .68K を渡すと止まるので、拡張子 .68K を見て、「subsel 68008 にせよ」と答えるようにした。8088 に渡したときは、`.CMD ではない` と答える。

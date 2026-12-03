@@ -65,6 +65,8 @@ msgfile  fcc   "cpm: cannot read the program file"
          fcb   C$CR
 msgbad   fcc   "cpm: not a CP/M-86 .CMD file"
          fcb   C$CR
+msgc68z  fcc   "cpm: a CP/M-68K .68K program: the sub CPU is the Z80 (subsel 68008)"
+         fcb   C$CR
 msgcmdz  fcc   "cpm: a CP/M-86 .CMD program: the sub CPU is the Z80 (subsel 8088)"
          fcb   C$CR
 msgbig   fcc   "cpm: program too big"
@@ -191,8 +193,22 @@ opt9     leax  -1,x
          lbeq  load68
          cmpa  #1
          lbne  load88
-* a CP/M-86 program (.CMD) for the Z80 would hang: say so (subsel 8088)
+* a CP/M-68K program (.68K) for the Z80 would hang: say so (subsel 68008)
          lda   -4,x
+         cmpa  #'.'
+         bne   zchk
+         lda   -3,x
+         cmpa  #'6'
+         bne   zchk
+         lda   -2,x
+         cmpa  #'8'
+         bne   zchk
+         lda   -1,x
+         anda  #$DF
+         cmpa  #'K'
+         lbeq  c68z
+* a CP/M-86 program (.CMD) for the Z80 would hang: say so (subsel 8088)
+zchk     lda   -4,x
          cmpa  #'.'
          bne   zok
          lda   -3,x
@@ -286,6 +302,8 @@ nofile   leax  msgfile,pcr
 badcmd   leax  msgbad,pcr
          bra   say
 cmdz     leax  msgcmdz,pcr
+         bra   say
+c68z     leax  msgc68z,pcr
          bra   say
 toobig   leax  msgbig,pcr
 say      lda   #2

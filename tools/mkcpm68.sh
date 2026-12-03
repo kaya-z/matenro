@@ -7,7 +7,8 @@ ROOT=$(cd "$(dirname "$0")/.." && pwd)
 OUT=${1:?output directory}
 mkdir -p "$OUT"
 sh "$ROOT/tools/asm68k.sh" "$ROOT/os9/cpm68/m68kshim.s" "$OUT/shim68.bin" 0
-python3 "$ROOT/tools/bin2fcb.py" "$OUT/shim68.bin" "$OUT/shim68.inc" shim68
+SHIMVER=$(sed -n 's/^| version \([0-9.]*\).*/\1/p' "$ROOT/os9/cpm68/m68kshim.s" | head -1)
+python3 "$ROOT/tools/bin2fcb.py" "$OUT/shim68.bin" "$OUT/shim68.inc" shim68 "$SHIMVER"
 sh "$ROOT/tools/asm68k.sh" "$ROOT/tests/cpm68/hello68.s" "$OUT/hello68.bin" 0x1100
 python3 "$ROOT/tools/mk68k.py" "$OUT/hello68.bin" "$OUT/hello68.68k" 0x1100
 sh "$ROOT/tools/asm68k.sh" "$ROOT/tests/cpm68/cat68.s" "$OUT/cat68.bin" 0x1100

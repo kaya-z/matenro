@@ -1,4 +1,5 @@
 | SPDX-License-Identifier: MIT
+| version 1.2 (2026-12-04)
 | m68kshim.s - guest side of the CP/M-68K service of Matenro (MC68008): the vectors and the BDOS entry TRAP #2 (GNU as; tools/asm68k.sh at address 0)
 |
 | TRAP #2 is the CP/M-68K BDOS entry (D0.W = function, D1.L = parameter, D0.L = result).  The handler copies the function and the parameter into the
