@@ -3,10 +3,12 @@
 # Build a bitstream of the Matenro SoC (6809 + Z80 and 8088, chosen with the OS-9 command subsel) for the Tang Nano 20K with the
 # Gowin IDE (command line), up to the .fs file.  SUBS=8088 builds the 8088 alone (no Z80 core).
 # Written to the board with:  openFPGALoader -m FILE  (SRAM; -f writes the flash)
-#   fpga/tn20k/scripts/build.sh [xltest88|boot] [IDE_DIR]
+#   fpga/tn20k/scripts/build.sh [xltest88|xltest68|boot] [IDE_DIR]
 #
 # xltest88  the test ROM fpga/tn20k/test/xltest88.asm: the 6809 loads the self test of the 8088 (tests/i8088/core.asm) into the 8088 memory,
 #           runs it and prints "A5 00 12D5" on the UART of the board (115200 baud, 8N1; the USB port), then switches itself off.
+# xltest68  the test ROM fpga/tn20k/test/xltest68.asm (SUBS=z80_68k): the 6809 loads a small program into the MC68008 memory, runs it and prints
+#           "12 34 56 7D 03 D2F0" on the UART, then switches itself off.
 # boot      the 256 byte boot ROM of sim09 (at $FF00): it loads the Level 2 loader from the SD card (image: fpga/tn9k/scripts/mkdisk.sh)
 # CLKMHZ=54|60|67.5  the system clock (PLL setting, PH_DIV of the 6809, the divider of the 8088); default 54. The microcode ROM of MCL86 (EU4Kx32 -> the
 #           execution unit in one clock) is the longest path of the design: at 67.5 MHz the timing is not met (66.7 MHz), at 60 MHz by 0.6 MHz, at 54 MHz by 2.6 MHz
@@ -21,7 +23,7 @@ SIM09=${SIM09:-$HERE/../../../sim09}               # the checkout of sim09 (git 
 ROM=${1:-xltest88}
 IDE=${2:-${GOWIN_IDE:-/usr/local/IDE}}
 case $ROM in
-xltest88) BASE="16'hF000"; AW=12 ;;
+xltest88|xltest68) BASE="16'hF000"; AW=12 ;;
 boot)     BASE="16'hFF00"; AW=8 ;;
 *) echo "unknown ROM $ROM"; exit 1 ;;
 esac
@@ -42,10 +44,20 @@ if [ "$ROM" = xltest88 ]; then
     echo "$A09OUT"
     echo "$A09OUT" | grep -q '^0 Pass 2 errors' || { echo "ERROR: xltest88.asm does not assemble"; exit 1; }
     python3 "$SIM09/scripts/bin2hex.py" "$HERE/test/xltest88.bin" > "$B/rom.hex"
+elif [ "$ROM" = xltest68 ]; then
+    A09OUT=$(cd "$HERE/test" && echo n | "$A09" -o xltest68.bin -l xltest68.lst xltest68.asm 2>&1)
+    echo "$A09OUT"
+    echo "$A09OUT" | grep -q '^0 Pass 2 errors' || { echo "ERROR: xltest68.asm does not assemble"; exit 1; }
+    python3 "$SIM09/scripts/bin2hex.py" "$HERE/test/xltest68.bin" > "$B/rom.hex"
 else
     python3 "$SIM09/scripts/bin2hex.py" "$SIM09/../../fuzix/images/bootrom.bin" > "$B/rom.hex"
 fi
 cp "$HERE/../vendor/mcl86/mcl86_ucode.hex" "$B/mcl86_ucode.hex"
+if [ "${SUBS:-both}" = z80_68k ]; then    # SUBS=z80_68k: Z80 + MC68008 (ao68000, private/ao68000; docs/TN20K.md 2.6) in place of the 8088
+    AO=$HERE/../../private/ao68000
+    [ -f "$AO/ao68000_gowin.v" ] || python3 "$HERE/../../tools/mk_ao68000.py" "$AO"
+    cp "$AO/ao68000_gowin.v" "$AO/ao68000_microcode.bin" "$B/"
+fi
 TV80=${TV80:-$HERE/../../private/tv80src/rtl/core}
 sh "$HERE/../sim/mk_tv80s_cen.sh" "$TV80" "$B/tv80s_cen.v"
 set -- $(date +"%Y %m %d %H %M %S")
@@ -67,7 +79,7 @@ cat > "$B/tn20k_cfg.vh" <<EOT
 \`define RTC_MIN $(echo $5 | sed 's/^0//')
 \`define RTC_SEC $(echo $6 | sed 's/^0//')
 \`define MEMTEST_EN ${MEMTEST:-1}
-$( [ "${SUBS:-both}" = 8088 ] && echo '`define SUB8088 1' || echo '`define SUBBOTH 1' )
+$( case "${SUBS:-both}" in 8088) echo '`define SUB8088 1';; z80_68k) echo '`define SUBBOTH 1'; echo '`define SUB68K 1';; *) echo '`define SUBBOTH 1';; esac )
 \`define UCODE_FILE "$B/mcl86_ucode.hex"
 EOT
 HDMI=${HDMI:-1}
@@ -109,7 +121,7 @@ add_file -type verilog $HERE/rtl/psram_arb4.v
 add_file -type verilog $HERE/rtl/btn_toggle.v
 add_file -type verilog $HERE/rtl/shr_ap.v
 add_file -type verilog $HERE/../rtl/rcache.v
-add_file -type verilog $HERE/../rtl/i8088_sub.v
+$( [ "${SUBS:-both}" = z80_68k ] && echo "add_file -type verilog $HERE/rtl/m68008_sub.v" || echo "add_file -type verilog $HERE/../rtl/i8088_sub.v" )
 add_file -type verilog $HERE/rtl/z80_sub.v
 add_file -type verilog $B/tv80s_cen.v
 add_file -type verilog $TV80/tv80_core.v
@@ -117,9 +129,7 @@ add_file -type verilog $TV80/tv80_mcode.v
 add_file -type verilog $TV80/tv80_alu.v
 add_file -type verilog $TV80/tv80_reg.v
 add_file -type verilog $HERE/rtl/xlink.v
-add_file -type verilog $HERE/../rtl/eu4kx32.v
-add_file -type verilog $HERE/../vendor/mcl86/eu.v
-add_file -type verilog $HERE/../vendor/mcl86/biu_min.v
+$( if [ "${SUBS:-both}" = z80_68k ]; then echo "add_file -type verilog $B/ao68000_gowin.v"; else echo "add_file -type verilog $HERE/../rtl/eu4kx32.v"; echo "add_file -type verilog $HERE/../vendor/mcl86/eu.v"; echo "add_file -type verilog $HERE/../vendor/mcl86/biu_min.v"; fi )
 add_file -type verilog $SIM09/rtl/acia_uart.v
 add_file -type verilog $SIM09/rtl/timer_rtc.v
 add_file -type verilog $SIM09/rtl/sd_disk.v

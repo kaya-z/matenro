@@ -35,3 +35,5 @@ fpga/tn20k/test/xltest88.bin
 fpga/tn20k/test/xltest88.lst
 core
 __pycache__/
+fpga/tn20k/test/xltest68.bin
+fpga/tn20k/test/xltest68.lst

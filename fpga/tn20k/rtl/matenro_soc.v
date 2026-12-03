@@ -599,7 +599,11 @@ module matenro_soc #(
         else if (io_gfx)   io_rdata = (off[2:0] == 3'd0) ? {hpd_q[1], 4'd0, sv_r, ov_r, gfx_r} : (off[2:0] == 3'd1) ? pidx_r : (off[2:0] == 3'd3) ? {7'd0, pc_r} : (off[2:0] == 3'd4) ? {1'b0, pcol_r} : (off[2:0] == 3'd5) ? {3'd0, prow_r} : 8'd0;
 `endif
 `ifdef SUBBOTH
+        `ifdef SUB68K
+        else if (io_ssel)  io_rdata = sel8 ? 8'd3 : 8'd1;                  // $FFCF: 1 = Z80, 3 = MC68008
+`else
         else if (io_ssel)  io_rdata = {6'b000000, sel8, ~sel8};            // $FFCF: 1 = Z80, 2 = 8088
+`endif
 `endif
         else if (io_dctl)  io_rdata = {d_done, d_ien, 4'b0000, d_async, disk_busy};      // $E049: the status
         else if (io_mmu)   io_rdata = tr_raw;
@@ -704,7 +708,11 @@ module matenro_soc #(
                             end
 `endif
 `ifdef SUBBOTH
+                            `ifdef SUB68K
+                            if (io_ssel && (cpu_d_out == 8'd1 || cpu_d_out == 8'd3)) sel8 <= cpu_d_out[1];      // $FFCF
+`else
                             if (io_ssel && (cpu_d_out == 8'd1 || cpu_d_out == 8'd2)) sel8 <= cpu_d_out[1];      // $FFCF
+`endif
 `endif
                             if (io_mmu) begin tr_raw <= cpu_d_out; tr <= cpu_d_out[0]; end
                             if (io_modr) begin acia_cwr <= 1'b1; acia_cbyte <= 8'h03; d_async <= 1'b0; d_ien <= 1'b0; end      // a new machine mode: the ACIA interrupts are off
@@ -1022,7 +1030,11 @@ module matenro_soc #(
         .mem_req(z_mreq), .mem_wr(z_mwr), .mem_addr(z_madr), .mem_lk(z_lk), .mem_wdata(z_mdat), .mem_ack(zm_ack), .mem_rdata(zm_rdata),
         .con_we(), .con_data(), .pwr_we(), .pwr_data(), .z80_halted(), .dbg_z(z_dbg)
     );
+`ifdef SUB68K
+    m68008_sub #(.CLK_KHZ(CLK_HZ / 1000)) sube (                // SUBS=z80_68k: the MC68008 (ao68000) in place of the 8088 (SUBSEL 3)
+`else
     i8088_sub #(.CLKDIV(C88_DIV), .CLK_KHZ(CLK_HZ / 1000)) sube (
+`endif
         .clk(clk), .rst(rst || !sel8),
         .m_addr(xl_a), .m_re(xl_re && sel8), .m_we(xl_we && sel8), .m_wdata(cpu_d_out), .m_rdata(e_rdata), .m_wait(e_wait), .m_win(e_win), .sub_on(e_on),
         .irq_o(e_irq), .firq_o(e_firq),

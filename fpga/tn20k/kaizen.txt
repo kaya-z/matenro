@@ -1,0 +1,18 @@
+kaizen.txt - 改善した事項 (fpga/tn20k)
+
+2026-11-17〜18
+* タイミングの余裕: scripts/build.sh の OVER=1 (既定)。STA にだけ 57.9 MHz を伝えて、配置配線に頑張らせる。54.3 MHz (余裕 0.3) が 58.4 MHz (余裕 4.4) に。
+* Z80 のコアの中のパスをマルチサイクル制約にした (constraints/z80.sdc)。
+* シミュレーションの画素クロックを、システムクロックと非同期 (15 クロックに 7 回) にした (sim/sim_top.v)。同期のままでは、フレームバッファと CPU の読み出しの競合が見えず、実機でだけ止まる不具合を見逃した。
+* 速さの比較は、既定の dhry (10 秒の回数) を、シミュレーションと実機で同じやり方で測る。固定回数の差 (dhry 1 と dhry 41) は、使えない。
+* 結果のレジスタを共有するときは、確認応答ではなく、結果が出たクロック (dv) で取る (読み出しキャッシュ)。
+* ビルドは、コマンド自体を run_in_background で起動して、終わりの通知を待つ。(...) & のサブシェルでは、通知が早く来るので、待ち方が遅れた。
+* HDMI の確認の前に gfx status (HPD) で、ケーブルとモニタの入力を確かめる。
+* シミュレータの 8088 の命令トレース (-xt /dev/stdout をパイプで絞る) で、実機で止まる原因 (TURBO.COM が INT 1Ah を呼ぶ) を見つけた。トレースをファイルに出すと /tmp が埋まる。
+
+2026-12-02
+* 外部のコア (private/ にダウンロードしたもの) は、元のファイルを変えずに、変換のスクリプト (tools/mk_ao68000.py) で、Gowin 用のコピーを作る。コアだけを、小さなプロジェクト (synth_ao68000/) で合成して、資源と Fmax を、SoC に組み込む前に測る。
+
+2026-12-02 (m68008_sub.v)
+- The wrapper of a 32 bit Wishbone core (ao68000) was tested first with a few hand-assembled instructions in a Verilator bench (sim/tb_m68k.v, make -C sim m68k), without an m68k assembler: opcodes are written as words in the bench.  Found: the core's microcode file is read by $readmemb from the current directory, so run the bench inside build_m68k.
+- The next beat of a burst is seen by the wrapper in the clock after ACK_I (the core updates ADR_O/SEL_O at the clock that samples ACK_I): the wrapper has an ACK state for that clock.

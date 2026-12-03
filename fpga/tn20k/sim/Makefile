@@ -285,3 +285,15 @@ $(DOS_DISK): gfxdos.txt gfxdosdirect.txt ../../../tests/dos/gdirect.asm ../../..
 	printf 'timeout 3000000\nexpect "OS9:"\nsend "chx /v0/cmds\\r"\nexpect "OS9:"\nsend "copy /v0/cmds/dos /d0/cmds/dos\\r"\nexpect "OS9:"\nsend "attr /d0/cmds/dos e pe r pr\\r"\nexpect "OS9:"\nsend "makdir /d0/dos\\r"\nexpect "OS9:"\nsend "copy /v0/dos/msdos.sys /d0/dos/msdos.sys\\r"\nexpect "OS9:"\nsend "copy /v0/dos/dosrun.img /d0/dos/dosrun.img\\r"\nexpect "OS9:"\nsend "copy /v0/dos/gdemo.com /d0/dos/gdemo.com\\r"\nexpect "OS9:"\nsend "copy /v0/dos/gdirect.com /d0/dos/gdirect.com\\r"\nexpect "OS9:"\nsend "free /d0\\r"\nexpect "OS9:"\nquit\n' > build_gfxsub/prepd.txt
 	cd build_gfxsub && ../../../../matenro -max -rom $(SIM09)/../../os9/os9v2.rom -0 gdos.dsk -v v1 -script prepd.txt > prepd.log 2>&1
 .PHONY: gfxdos
+
+# The MC68008 sub CPU (m68008_sub.v: ao68000 + 8 bit bus + XLINK) with a byte memory and a test program: expected console 41 78 78 7D AA DD.
+# ao68000 is not part of the repository: private/ao68000 (see docs/TN20K.md 2.6); tools/mk_ao68000.py makes ao68000_gowin.v and the microcode file.
+AO68K ?= $(abspath ../../../private/ao68000)
+m68k: build_m68k/obj/Vtb
+	cd build_m68k && obj/Vtb | tee out.txt | tail -3; grep -q "m68k: OK" out.txt
+build_m68k/obj/Vtb: ../rtl/m68008_sub.v ../rtl/xlink.v ../rtl/shr_ap.v tb_m68k.v $(AO68K)/ao68000_gowin.v
+	mkdir -p build_m68k
+	cp $(AO68K)/ao68000_gowin.v $(AO68K)/ao68000_microcode.bin build_m68k/
+	cd build_m68k && verilator -Wno-fatal -Wno-lint -Wno-style -Wno-DECLFILENAME -Wno-WIDTH -Wno-TIMESCALEMOD -Wno-INITIALDLY -Wno-BLKSEQ -Wno-UNOPTFLAT -Wno-CASEINCOMPLETE \
+	  --binary --timing -Mdir obj --top-module tb_m68k ../../rtl/m68008_sub.v ../../rtl/xlink.v ../../rtl/shr_ap.v ao68000_gowin.v ../tb_m68k.v -o Vtb
+.PHONY: m68k
