@@ -20,6 +20,7 @@ module rcache #(
     input  wire [21:0] a,                       // lookup address
     output wire        hit,
     output wire [7:0]  hbyte,
+    output wire [31:0] hword,                   // the whole 32 bit word of the hit (byte 4n in [7:0]; valid with hit)
     input  wire        fill_we,
     input  wire [19:0] fill_a,                  // word address (byte address >> 2)
     input  wire [31:0] fill_d,
@@ -58,6 +59,7 @@ module rcache #(
         rtag_q <= rtag;
     end
     assign hit   = qv && (qt == rtag_q);
+    assign hword = qd;
     assign hbyte = qlane == 2'd0 ? qd[7:0] : qlane == 2'd1 ? qd[15:8] : qlane == 2'd2 ? qd[23:16] : qd[31:24];
 
     // the tags: a fill (valid), or an invalidation (valid = 0); a fill goes first, an invalidation waits one clock

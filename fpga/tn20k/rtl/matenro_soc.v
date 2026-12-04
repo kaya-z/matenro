@@ -946,6 +946,8 @@ module matenro_soc #(
     wire        sc_nc    = sv_r && (sc_a[20:17] == 4'b0111);            // the picture (the blocks $70-$7F): not cached
     wire        sc_hit;
     wire [7:0]  sc_hbyte;
+    wire [31:0] sc_hword;
+    reg  [31:0] sc_word;                                                // the whole word of the hit (for a sub CPU that reads a word at once)
     reg         sc_done = 1'b0, sc_ack = 1'b0;                          // this request has been acknowledged by the cache
     reg         sc_sent = 1'b0;                                         // this request has been offered to the arbiter: no hit any more (an acknowledge of the arbiter would follow)
     reg  [7:0]  sc_byte;
@@ -954,7 +956,7 @@ module matenro_soc #(
         sc_ack <= 1'b0;
         if (!zm_req) begin sc_done <= 1'b0; sc_sent <= 1'b0; end
         else begin
-            if (sc_use) begin sc_done <= 1'b1; sc_ack <= 1'b1; sc_byte <= sc_hbyte; end
+            if (sc_use) begin sc_done <= 1'b1; sc_ack <= 1'b1; sc_byte <= sc_hbyte; sc_word <= sc_hword; end
             if (m3_go) sc_sent <= 1'b1;
         end
     end
@@ -995,18 +997,23 @@ module matenro_soc #(
     end
     wire [7:0]  sf_byte = zm_addr[1:0] == 2'd0 ? sf_d[7:0] : zm_addr[1:0] == 2'd1 ? sf_d[15:8] : zm_addr[1:0] == 2'd2 ? sf_d[23:16] : sf_d[31:24];
     rcache #(.IDX(SIDX)) scache (
-        .clk(clk), .rst(rst), .a(sc_a), .hit(sc_hit), .hbyte(sc_hbyte),
+        .clk(clk), .rst(rst), .a(sc_a), .hit(sc_hit), .hbyte(sc_hbyte), .hword(sc_hword),
         .fill_we(sf_we), .fill_a(sf_a), .fill_d(sf_d),
         .upd_we(su_we), .upd_d(zm_wdata),
         .inv_we(ps_wr && ps_sel != 3'd3), .inv_a(ps_addr[21:2])
     );
     wire [7:0]  zm_rdata = zb_ack ? zb_rdata : sc_ack ? sc_byte : sc_nc ? (zm_addr[0] ? zm_rdata_w[15:8] : zm_rdata_w[7:0]) : sf_byte;
     assign zm_ack = zm_ack_ps | zb_ack | sc_ack;
+    // the word of a read (a hit of the cache, or the fill of a miss), for the sub CPU that asks for it (the 32 bit read of m68008_fx_sub.v): not for the shared RAM and the picture
+    wire [31:0] zm_rdata32 = sc_ack ? sc_word : sf_d;
+    wire        zm_w32ok   = !zb_ack && !sc_nc;
 `else
     assign      m3_go    = zm_req && !zb_hit;
     assign      m3_wide  = 1'b0;
     wire [7:0]  zm_rdata = zb_ack ? zb_rdata : zm_addr[0] ? zm_rdata_w[15:8] : zm_rdata_w[7:0];
     assign zm_ack = zm_ack_ps | zb_ack;
+    wire [31:0] zm_rdata32 = 32'd0;
+    wire        zm_w32ok   = 1'b0;
 `endif
     shr_ap #(.BLK(SHR_BLK)) shr (
         .clk(clk), .rst(rst),
@@ -1031,7 +1038,13 @@ module matenro_soc #(
         .con_we(), .con_data(), .pwr_we(), .pwr_data(), .z80_halted(), .dbg_z(z_dbg)
     );
 `ifdef SUB68K
+`ifdef FX68K
+    // SUBS=z80_68k: the MC68008 (FX68K at CLK_HZ / C68_DIV = 8.4375 MHz, wide reads of the read cache) in place of the 8088 (SUBSEL 3)
+    localparam C68_DIV = (CLK_HZ >= 60000000) ? 8 : 6;
+    m68008_fx_sub #(.CLK_KHZ(CLK_HZ / 1000), .CDIV(C68_DIV)) sube (
+`else
     m68008_sub #(.CLK_KHZ(CLK_HZ / 1000)) sube (                // SUBS=z80_68k: the MC68008 (ao68000) in place of the 8088 (SUBSEL 3)
+`endif
 `else
     i8088_sub #(.CLKDIV(C88_DIV), .CLK_KHZ(CLK_HZ / 1000)) sube (
 `endif
@@ -1040,6 +1053,9 @@ module matenro_soc #(
         .irq_o(e_irq), .firq_o(e_firq),
         .win_req(e_wreq), .win_wr(e_wwr), .win_addr(e_wadr), .win_wdata(e_wdat), .win_ack(win_ack), .win_rdata(win_rdata),
         .mem_req(e_mreq), .mem_wr(e_mwr), .mem_addr(e_madr), .mem_lk(e_lk), .mem_wdata(e_mdat), .mem_ack(zm_ack), .mem_rdata(zm_rdata),
+`ifdef FX68K
+        .mem_rdata32(zm_rdata32), .mem_w32ok(zm_w32ok),
+`endif
         .con_we(), .con_data(), .pwr_we(), .pwr_data(), .z80_halted(), .dbg_z(e_dbg)
     );
     assign xl_rdata  = sel8 ? e_rdata : z_rdata;

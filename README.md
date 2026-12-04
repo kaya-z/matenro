@@ -132,7 +132,7 @@ ZEXDOC (Z80 の命令、67 項目)、HI-TECH C 3.09 のコンパイラ、Turbo P
 
 ### CP/M-68K と MC68008
 
-**MC68008** (FPGA 版は ao68000 のコアを、8 ビットのバスに包んだもの。シミュレータは Musashi) も、サブ CPU として差し込めます (`-sub 68008`、XID = 3)。FPGA 版は、Tang Nano 20K に **Z80 と 68008** を載せるビルド (`SUBS=z80_68k fpga/tn20k/scripts/build.sh boot`、OS-9 から `subsel 68008`) です (Logic 81%、CLS 88%、54 MHz。8088 とは載せ替えです)。
+**MC68008** (FPGA 版は **FX68K** (サイクルが正確な 68000) を、MC68008 の 8 ビットのバスに包んだもの。クロックは 8.4375 MHz。ao68000 も選べます。シミュレータは Musashi で、実機とのサイクルの差は 2% 以内) も、サブ CPU として差し込めます (`-sub 68008`、XID = 3)。FPGA 版は、Tang Nano 20K に **Z80 と 68008** を載せるビルド (`SUBS=z80_68k fpga/tn20k/scripts/build.sh boot`、OS-9 から `subsel 68008`) です (システムクロック 67.5 MHz、68008 は 67.5 ÷ 8 = 8.4375 MHz。8088 とは載せ替えです。FX68K は GPL v3 で、リポジトリには入れていません: [CREDITS.md](CREDITS.md))。
 
 * **`cpm`** が `.68k` (CP/M-68K の実行ファイル。再配置あり・なし) を動かします。BDOS の入口は `TRAP #2`。ファイルとコンソールは、CP/M-80 / CP/M-86 と同じエンジンです。BDOS 47 (連鎖)・50 (BIOS 直接)・59 (プログラム読み込み)・61〜63 も動きます。
 * **C**: CP/M-68K 1.3 の Alcyon C (`cp68 c068 c168 as68 lo68`) が、そのまま動きます。`cc68 hello` で `hello.c` から `hello.68k` まで。
@@ -227,7 +227,7 @@ OS9:del DEMO.COM
 src/            sim09 の複製 (m6809 dis6809 console net vdisk dbg) + 変更 (machine main) + 新規 (subcpu.h z80.c i8088.c m68000.c xlink.c/h)
 os9/            xrun.asm と cpm/ cpm68/ cpp/ cc80/ cc68/ pc68/ dos/ gfx/ demo/ (OS-9 Level 2 のコマンド `xrun` `cpm` `cpp80` `cc80` `cc68` `pc68` `dos` `gfx` とデモ。`cpm68/` は 68008 側のシム)、sub/ (デモのサブ CPU プログラム)
 demo/           20K のデモの 8088 側 (mand88.asm stars88.asm cube88.asm)
-tools/          z80asm.py (Z80 アセンブラ)、mkcmd.py (CP/M-86 の .CMD を作る)、build_cpm.sh (OS-9 コマンドのビルド)、asm68k.sh と mk68k.py と mk68kr.py と mkcpm68.sh (68k のプログラムを作る)、cpm68k_d1.sh (CP/M-68K の C と Pascal を `/d1` に入れる)、mk_ao68000.py (FPGA 用の 68008 のコアを作る)、build_dosbin*.sh と build_dosrun.sh と mkdosimg.py (MS-DOS の部品とディスクイメージ)
+tools/          z80asm.py (Z80 アセンブラ)、mkcmd.py (CP/M-86 の .CMD を作る)、build_cpm.sh (OS-9 コマンドのビルド)、asm68k.sh と mk68k.py と mk68kr.py と mkcpm68.sh (68k のプログラムを作る)、cpm68k_d1.sh (CP/M-68K の C と Pascal を `/d1` に入れる)、mk_ao68000.py (ao68000 を FPGA 用に変える)、mk_fx68k.py (FX68K を Verilator と Gowin 用に変える)、build_dosbin*.sh と build_dosrun.sh と mkdosimg.py (MS-DOS の部品とディスクイメージ)
 tests/          z80_test.c i8088_test.c (+ i8088/core.asm) matenro_test.py z80asm_test.py mh/xlink_test.asm cpm/ (CP/M のテストプログラム) cpp/ (cpp80 と cc80 の C ソース) cpm68/ (CP/M-68K のテストプログラム)
 bench/pi800/   4 つの CPU で 800 桁の円周率を計る (結果と道具)
 docs/           MANUAL.md (ユーザーマニュアル) SETUP.md (clone から使うまで) DESIGN.md (設計・レジスタ仕様) FPGA.md (9K の検討と記録) TN20K.md (20K の設計と記録) FPGA_RESOURCES.md (資源とタイミング)
@@ -243,6 +243,6 @@ fpga/tn20k/     Tang Nano 20K の SoC (rtl/ に 20K 専用の matenro_soc.v な�
 * FPGA のタイミングの余裕は小さいです (9K は 67.5 MHz で 0.1〜0.5 ns、20K は 54 MHz に対して Fmax が 58.4 MHz)。実機では問題なく動いていますが、RTL を変えるたびに配置配線の結果が変わるので、毎回 `Total Negative Slack Summary` を見てください。
 * 実物の CP/M ソフトでの検証は ZEXDOC、HI-TECH C、Turbo Pascal 3.0、DR の標準ツールと MBASIC です (WordStar など他は未確認)。CP/M の CCP/BDOS/BIOS の実物、BIOS のディスクの入口 (コンソールの入口だけ用意)、複数ドライブ、ワイルドカードの名前変更は未対応。
 * MS-DOS は 1.25 と 2.0 だけです (2.0 のカーネルは Microsoft が公開した完成品を使います)。IBM PC 用の `BASIC.COM` は動きません。MS-DOS は 8088 を載せた 20K の実機とシミュレータで動きます (9K にはありません)。
-* MC68008 は、20 ビットのアドレスとバイト幅のバスを、ao68000 (32 ビットの Wishbone) の外側で作っています (`fpga/tn20k/rtl/m68008_sub.v`)。68008 のバスのタイミングは模擬しません。CP/M-68K は BDOS レベルの互換で、非連続配置 (`$601B`) は読めません。実物のソフトは、Alcyon C と Pascal/MT+ 3.3 だけで確かめました。68000 のシミュレータのコア (Musashi) と、CP/M-68K と Pascal/MT+ は、このリポジトリに入っていません (入手先は [CREDITS.md](CREDITS.md))。
+* MC68008 は、20 ビットのアドレスとバイト幅のバスを、FX68K (16 ビットのバス) の外側で作り、ワードのアクセスは 8 クロック、バイトは 4 クロックに伸ばします (`fpga/tn20k/rtl/m68008_fx_sub.v`。ao68000 版は `m68008_sub.v`)。CP/M-68K は BDOS レベルの互換で、非連続配置 (`$601B`) は読めません。実物のソフトは、Alcyon C と Pascal/MT+ 3.3 だけで確かめました。68000 のシミュレータのコア (Musashi) と、CP/M-68K と Pascal/MT+ は、このリポジトリに入っていません (入手先は [CREDITS.md](CREDITS.md))。
 * シミュレータの待ちのモデルは近似です。命令の中のバスサイクルの順序や、割り込みの入り方などは、実機と同じではありません。8088 のクロック数は、プリフェッチキューを作っていないので近似で、命令の基準は Intel の資料です。
 * 8086 の外部テストスイートでの検証、サブ CPU の逆アセンブル付きトレース。

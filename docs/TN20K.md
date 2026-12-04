@@ -259,6 +259,16 @@ MS-DOS 版 Turbo Pascal 3.0 (`private/TurboPascal/MSDOS/TURBO.COM`) の画面の
 
 `make test-mh` (`tests/matenro_test.py`)。シミュレータに `-nohw` (実機の PSRAM の待ちの模擬を外す) を付けて呼ぶので 613 秒から 260 秒になった。90 件。CP/M-68K の試験 (`os9_cpm68`) は、シミュレータに 68000 (Musashi) があるときだけ動く。
 
+### 2.6.3 MC68008 を FX68K に入れ替える (2026-12-05)
+
+* **コア:** ao68000 に代えて FX68K (サイクルが正確な MC68000、GPL v3、Jorge Cwik) を既定にしました。ソースは `private/fx68k/` に置き、リポジトリには入れません。ao68000 も選べます (`CORE68`)。ビルドは `scripts/build.sh` が `tools/mk_fx68k.py` (v1.1) で Verilator 用の `fx68k_vl.sv` と、ラッチを使わない ALU `fx68kAlu_nl.sv` (Gowin でタイミングが通らないため) を作ります。
+* **クロック:** 67.5 MHz ÷ 8 = **8.4375 MHz** (本物の MC68008 の 8 MHz 相当)。`fx68k.sdc` で `soc/sube/cpu/*` に multicycle (CDIV/2) をかけ、67.5 MHz で TNS 0、Fmax 68.0 MHz です。
+* **バス:** MC68008 の 8 ビットバスに合わせ、ワードのアクセス (UDS と LDS が両方) は DTACK を 8 クロック保ち、バイトは 4 クロックにします。先読みは 68000 と同じ 2 ワードです。TAS の読み書き一体 (ASn を保ったまま) もラッパーが扱います。
+* **広い読み出し:** ラッパーは、ワードの読み出しを SDRAM の 32 ビット語の 1 回の要求にまとめます (Z80、8088 と同じ読み出しキャッシュ scache。`mem_rdata32`、`mem_w32ok`)。共有 RAM、画面、I/O は w32ok=0 で、バイトの要求に戻ります。
+* **サイクルの比較 (`tests/cyc68/run.sh`):** シミュレータ (Musashi + `src/m68000.c` の 8 ビットバスのモデル) と FX68K の RTL を、968 区間の命令列で比べ、全区間で一致しました (差は 0.00%。1 区間だけ 16 クロック/43 万)。Musashi が合わない所 (CLR の空読み、MOVEM、SR/CCR への書き込み、RTR、TAS、DIVU/DIVS/MULS のデータ依存、`.l` の SUB/AND/OR、BCHG/BCLR/BSET) は `adjust_clocks` で補っています。
+* **シミュレータ:** `max_hz` は 8,437,500。`-hw` の Z80 向けの待ち (PSRAM) は 68008 には掛けません (SDRAM の読み出しキャッシュのミスの時間は、実機で測っていません)。回帰テストは 62 件が通りました。
+* **未確認:** 実機での実行 (SD への書き込みはユーザーの作業)。XLINK の `clk_cnt` で CPU クロックを数え、シミュレータと比べる予定です。
+
 
 ## 3. メモリ: SDRAM とコントローラ (`fpga/rtl/sdram_ctl.v`)
 

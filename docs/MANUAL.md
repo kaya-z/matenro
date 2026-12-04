@@ -751,7 +751,7 @@ TV80=<TV80 のファイルのあるディレクトリ> SIM09=<sim09 の場所> f
 | `MEMTEST=0` | 起動時のメモリ検査を入れない (既定は入れる) |
 | `HDMI=0` `KANJI=0` | **20K**: HDMI の回路、漢字の回路を省く (既定は入れる) |
 | `SUBS=8088` | **20K**: 8088 だけにする (既定は Z80 と 8088 の両方) |
-| `SUBS=z80_68k` | **20K**: Z80 と **MC68008** (8088 の代わり。`private/ao68000` に ao68000 が要る: `tools/mk_ao68000.py` が FPGA 用に変える)。例: `SUBS=z80_68k TAG=_m68k fpga/tn20k/scripts/build.sh boot`。Logic 81%、CLS 88%、54 MHz。試験用の ROM は `xltest68` (`build.sh xltest68`) |
+| `SUBS=z80_68k` | **20K**: Z80 と **MC68008** (8088 の代わり)。既定のコアは **FX68K** (`private/fx68k` に要る: `git clone https://github.com/ijor/fx68k`。`tools/mk_fx68k.py` が変える)。システムクロックは `CLKMHZ=67.5` で、68008 は 8.4375 MHz。`CORE68=ao68000` で、ao68000 (`private/ao68000`) の版も作れます。例: `SUBS=z80_68k CLKMHZ=67.5 TAG=_fx68k fpga/tn20k/scripts/build.sh boot`。試験用の ROM は `xltest68` (`build.sh xltest68`) |
 | `CLKMHZ=54\|60\|67.5` | **20K**: システムクロック (既定 54。60 は余裕が小さく、67.5 は通りません) |
 | `WDOG=1 TAG=_wd` | **診断ビルド** ([10.4](#104-診断ビルド))。出力は `build/boot_wd/` |
 | `PLACE=n` | 配置の設定 (タイミングが通らないとき、別の値を試す) |

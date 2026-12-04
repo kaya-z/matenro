@@ -53,7 +53,14 @@ else
     python3 "$SIM09/scripts/bin2hex.py" "$SIM09/../../fuzix/images/bootrom.bin" > "$B/rom.hex"
 fi
 cp "$HERE/../vendor/mcl86/mcl86_ucode.hex" "$B/mcl86_ucode.hex"
-if [ "${SUBS:-both}" = z80_68k ]; then    # SUBS=z80_68k: Z80 + MC68008 (ao68000, private/ao68000; docs/TN20K.md 2.6) in place of the 8088
+# SUBS=z80_68k: Z80 + MC68008 in place of the 8088.  CORE68=fx68k (default): FX68K (private/fx68k, GPL v3), 8.4375 MHz, 8 bit bus by wait states, wide reads
+# (docs/TN20K.md 2.6.3); CORE68=ao68000: the first version, ao68000 (private/ao68000) at the system clock (2.6)
+CORE68=${CORE68:-fx68k}
+if [ "${SUBS:-both}" = z80_68k ] && [ "$CORE68" = fx68k ]; then
+    FX=$HERE/../../private/fx68k
+    python3 "$HERE/../../tools/mk_fx68k.py" "$FX"                   # fx68kAlu_nl.sv: the ALU without the latch of ccrTable
+    cp "$FX/microrom.mem" "$FX/nanorom.mem" "$B/"
+elif [ "${SUBS:-both}" = z80_68k ]; then
     AO=$HERE/../../private/ao68000
     [ -f "$AO/ao68000_gowin.v" ] || python3 "$HERE/../../tools/mk_ao68000.py" "$AO"
     cp "$AO/ao68000_gowin.v" "$AO/ao68000_microcode.bin" "$B/"
@@ -79,7 +86,7 @@ cat > "$B/tn20k_cfg.vh" <<EOT
 \`define RTC_MIN $(echo $5 | sed 's/^0//')
 \`define RTC_SEC $(echo $6 | sed 's/^0//')
 \`define MEMTEST_EN ${MEMTEST:-1}
-$( case "${SUBS:-both}" in 8088) echo '`define SUB8088 1';; z80_68k) echo '`define SUBBOTH 1'; echo '`define SUB68K 1';; *) echo '`define SUBBOTH 1';; esac )
+$( case "${SUBS:-both}" in 8088) echo '`define SUB8088 1';; z80_68k) echo '`define SUBBOTH 1'; echo '`define SUB68K 1'; [ "$CORE68" = fx68k ] && echo '`define FX68K 1';; *) echo '`define SUBBOTH 1';; esac )
 \`define UCODE_FILE "$B/mcl86_ucode.hex"
 EOT
 HDMI=${HDMI:-1}
@@ -108,7 +115,12 @@ PYEOF
 if [ "${OVER:-1}" != 0 ] && [ "${CLKMHZ:-54}" = 54 ]; then sed -i "s/-multiply_by $MUL -divide_by $DIV/-multiply_by 15 -divide_by 7/g" "$B/timing.sdc"; fi
 if [ "$HDMI" != 0 ]; then cat "$HERE/constraints/hdmi.sdc" >> "$B/timing.sdc"; fi
 # the Z80 core changes only at its clock enable (DZ clocks): multicycle paths (constraints/z80.sdc, the instance soc/subz of SUBS=both)
-if [ "${SUBS:-both}" = both ] && [ "${ZMC:-1}" != 0 ]; then sed "s/@CZ@/$DZ/g;s/@CZ1@/$((DZ - 1))/g" "$HERE/constraints/z80.sdc" >> "$B/timing.sdc"; fi
+if { [ "${SUBS:-both}" = both ] || [ "${SUBS:-both}" = z80_68k ]; } && [ "${ZMC:-1}" != 0 ]; then sed "s/@CZ@/$DZ/g;s/@CZ1@/$((DZ - 1))/g" "$HERE/constraints/z80.sdc" >> "$B/timing.sdc"; fi
+# FX68K changes only at its two clock enables (CDIV / 2 clocks apart): multicycle paths (constraints/fx68k.sdc, the instance soc/sube of SUBS=z80_68k)
+if [ "${SUBS:-both}" = z80_68k ] && [ "$CORE68" = fx68k ] && [ "${ZMC:-1}" != 0 ]; then
+    C68H=$(( CLK_HZ >= 60000000 ? 4 : 3 ))
+    sed "s/@H@/$C68H/g;s/@H1@/$((C68H - 1))/g" "$HERE/constraints/fx68k.sdc" >> "$B/timing.sdc"
+fi
 cat > "$B/build.tcl" <<EOT
 set_device -name GW2AR-18C GW2AR-LV18QN88C8/I7
 add_file -type verilog $HERE/rtl/tn20k_top.v
@@ -121,7 +133,7 @@ add_file -type verilog $HERE/rtl/psram_arb4.v
 add_file -type verilog $HERE/rtl/btn_toggle.v
 add_file -type verilog $HERE/rtl/shr_ap.v
 add_file -type verilog $HERE/../rtl/rcache.v
-$( [ "${SUBS:-both}" = z80_68k ] && echo "add_file -type verilog $HERE/rtl/m68008_sub.v" || echo "add_file -type verilog $HERE/../rtl/i8088_sub.v" )
+$( if [ "${SUBS:-both}" = z80_68k ] && [ "$CORE68" = fx68k ]; then echo "add_file -type verilog $HERE/rtl/m68008_fx_sub.v"; elif [ "${SUBS:-both}" = z80_68k ]; then echo "add_file -type verilog $HERE/rtl/m68008_sub.v"; else echo "add_file -type verilog $HERE/../rtl/i8088_sub.v"; fi )
 add_file -type verilog $HERE/rtl/z80_sub.v
 add_file -type verilog $B/tv80s_cen.v
 add_file -type verilog $TV80/tv80_core.v
@@ -129,7 +141,7 @@ add_file -type verilog $TV80/tv80_mcode.v
 add_file -type verilog $TV80/tv80_alu.v
 add_file -type verilog $TV80/tv80_reg.v
 add_file -type verilog $HERE/rtl/xlink.v
-$( if [ "${SUBS:-both}" = z80_68k ]; then echo "add_file -type verilog $B/ao68000_gowin.v"; else echo "add_file -type verilog $HERE/../rtl/eu4kx32.v"; echo "add_file -type verilog $HERE/../vendor/mcl86/eu.v"; echo "add_file -type verilog $HERE/../vendor/mcl86/biu_min.v"; fi )
+$( if [ "${SUBS:-both}" = z80_68k ] && [ "$CORE68" = fx68k ]; then echo "add_file -type verilog $FX/fx68k.sv"; echo "add_file -type verilog $FX/fx68kAlu_nl.sv"; echo "add_file -type verilog $FX/uaddrPla.sv"; elif [ "${SUBS:-both}" = z80_68k ]; then echo "add_file -type verilog $B/ao68000_gowin.v"; else echo "add_file -type verilog $HERE/../rtl/eu4kx32.v"; echo "add_file -type verilog $HERE/../vendor/mcl86/eu.v"; echo "add_file -type verilog $HERE/../vendor/mcl86/biu_min.v"; fi )
 add_file -type verilog $SIM09/rtl/acia_uart.v
 add_file -type verilog $SIM09/rtl/timer_rtc.v
 add_file -type verilog $SIM09/rtl/sd_disk.v
