@@ -1,14 +1,14 @@
-# 摩天楼 (Matenro): MC6809 (OS-9 Level 2) + 差し替え可能なサブ CPU (Z80 / 8088) のシミュレータと FPGA 実機 (Tang Nano 20K / 9K)
+# 摩天楼 (Matenro): MC6809 (OS-9 Level 2) + 差し替え可能なサブ CPU (Z80 / 8088 / MC68008) のシミュレータと FPGA 実機 (Tang Nano 20K / 9K)
 
 FM-11 の「マンハッタンシステム」のように、**異種 CPU を 1 つのメモリに密結合**したマシンを、C 言語のシミュレータと、FPGA ボード (**Tang Nano 20K** と **9K**) の実機で作りました。
 MC6809 側は [sim09](https://github.com/kaya-z/sim09) をベースにしていて、OS-9 Level 2 がそのまま動きます。
-サブ CPU は 1 ファイルで差し込む作りで、**Z80** と **8088** が入っています。
-**OS-9 のコマンド `cpm` で、Z80 では CP/M-80 の `.COM`、8088 では CP/M-86 の `.CMD` が動きます** ([下](#cp-m-のプログラムを-os-9-から動かす))。8088 では MS-DOS も動きます (`dos`)。
+サブ CPU は 1 ファイルで差し込む作りで、**Z80**、**8088**、**MC68008** が入っています。
+**OS-9 のコマンド `cpm` で、Z80 では CP/M-80 の `.COM`、8088 では CP/M-86 の `.CMD` が動きます** ([下](#cpm-のプログラムを-os-9-から動かす))。8088 では MS-DOS も動きます (`dos`)。**68008 では、CP/M-68K の `.68k` (再配置つき) が `cpm` で動き、CP/M-68K 1.3 の Alcyon C (`cc68`) と Pascal/MT+ 3.3 (`pc68`) が、ソースからのコンパイルまで動きます** ([下](#cpm-68k-と-mc68008))。
 
 | 形 | サブ CPU | 動かせるもの |
 |---|---|---|
-| **シミュレータ** (`./matenro`、Linux) | Z80 または 8088 | CP/M-80、CP/M-86、MS-DOS 1.25 / 2.0 |
-| **Tang Nano 20K** (実機、54 MHz、HDMI つき) | Z80 と 8088 (OS-9 から `subsel` で切り替え) | 上の全部、HDMI の文字・漢字・フレームバッファ、デモ |
+| **シミュレータ** (`./matenro`、Linux) | Z80、8088、または 68008 (68000 のコアは Musashi: 下) | CP/M-80、CP/M-86、MS-DOS 1.25 / 2.0、CP/M-68K |
+| **Tang Nano 20K** (実機、54 MHz、HDMI つき) | Z80 と 8088、または Z80 と 68008 (ビルドで選ぶ。OS-9 から `subsel` で切り替え) | 上の全部、HDMI の文字・漢字・フレームバッファ、デモ |
 | **Tang Nano 9K** (実機、67.5 MHz) | Z80 のみ | CP/M-80 (HI-TECH C、Turbo Pascal、ZEXDOC) |
 
 実機を使うなら **20K** をすすめます。9K は Z80 だけで、HDMI がありません。
@@ -26,7 +26,7 @@ MC6809 側は [sim09](https://github.com/kaya-z/sim09) をベースにしてい�
 * 6809 側のメモリ・MMU・I/O は sim09 のまま (Level 2: 8KB × 8 ページの MMU、物理 2MB、I/O は `$FF80`)。
 * ストレージは SD カード相当のディスクイメージ (6809/OS-9 側だけが持つ。生デバイスも指せる)。
 * シミュレータは、**実機の待ちのモデル**を持っています (`-hw`、既定。PSRAM の応答待ちと、6809 と Z80 が PSRAM を取り合うときの待ち。`-nohw` で理想の機械。[docs/DESIGN.md](docs/DESIGN.md) の 17 章)。`duo` の実機との比較で、差は最大 2.7% です。8088 も 20K の実機で動かして確かめました (CP/M-86、MS-DOS)。
-* 8088 では、CP/M-86 のほかに **MS-DOS 1.25 と 2.0 が動きます** (OS-9 のコマンド `dos`。カーネルと `COMMAND` は Microsoft が公開したものを組むか、そのまま使います。`EDLIN`、`DEBUG`、`DATE`/`TIME`、プリンタ、ディスクイメージ。使い方は [docs/MANUAL.md](docs/MANUAL.md) の 6.8、設計は [docs/DESIGN.md](docs/DESIGN.md) の 18 章)。**`cpm` のように OS-9 のコマンドラインから `dos -v=2 -a=dosrun2.img tbasic` で DOS のプログラムも実行できます** (実行モード、MANUAL 6.9: OS-9 のカレントディレクトリのファイルを DOS のディスクに出し入れします)。
+* 8088 では、CP/M-86 のほかに **MS-DOS 1.25 と 2.0 が動きます** (OS-9 のコマンド `dos`。カーネルと `COMMAND` は Microsoft が公開したものを組むか、そのまま使います。`EDLIN`、`DEBUG`、`DATE`/`TIME`、プリンタ、ディスクイメージ。使い方は [docs/MANUAL.md](docs/MANUAL.md) の 6.8、設計は [docs/DESIGN.md](docs/DESIGN.md) の 18 章)。**`cpm` のように OS-9 のコマンドラインから `dos -v=2 -a=dosrun2.img tbasic` で DOS のプログラムも実行できます** (実行モード、MANUAL 6.9: OS-9 のカレントディレクトリのファイルを DOS のディスクに出し入れします)。**`/d0/dos` にカーネルと BIOS とイメージがあれば、`dos tbasic` や `dos copy in.txt out.txt` だけで動きます** (いまのディレクトリに無いものは `/d0/dos/` から探し、MS-DOS 2.0 を選びます。実機で確認)。
 * Linux (Debian 12) で動く C のプログラムです (gcc、make)。
 * **FPGA 版 Tang Nano 9K (Z80 のみ) は動いています** ([docs/FPGA.md](docs/FPGA.md)): sim09 の SoC に Z80 をつないだもの (6809 コア + PSRAM + SD + XLINK + Z80、`fpga/tn9k/`) を作り、**実機で OS-9 Level 2 が SD カードから起動し、`cpm` で CP/M-80 のプログラムが動きます**。6809 は E = 1.875 MHz、Z80 は 7.5 MHz (システムクロック 67.5 MHz の 1/36 と 1/9) です。実機で HI-TECH C のコンパイル (`cc80`) と ZEXDOC (Z80 の命令 67 項目、約 3 時間) が通りました。LUT は 92% (CLS 96%。ほぼ満杯で、配置配線の結果で実機が止まることがあった: docs/FPGA_RESOURCES.md)、電源投入時に PSRAM の検査 (`Memory >>>>… OK 2048K`、約 4.5 秒) をします。タイミングは 67.5 MHz に収めていて、実機は 74.25 MHz でも動きましたが、ツールのモデルでは余裕が小さいです ([docs/FPGA_RESOURCES.md](docs/FPGA_RESOURCES.md))。XLINK (`fpga/rtl/xlink.v`) と Z80 (`fpga/rtl/z80_soc.v`) は Verilator でも C のシミュレータと同じ結果を確認しています (`make -C fpga/sim`)。8088 は 9K に載らないので、20K の版です (次の項目)。
 * **FPGA 版 Tang Nano 20K (Z80 と 8088、HDMI) も実機で動いています** ([docs/TN20K.md](docs/TN20K.md)): 6809 + Z80 + 8088 (MCL86) と HDMI を載せた SoC (`fpga/tn20k/`) です。メモリはパッケージ内の SDRAM (OS-9 とサブ CPU が共有する 2MB。上は漢字と画面)、システムクロックは 54 MHz (6809 は E = 約 1.9 MHz、Z80 は 7.7 MHz、8088 は 4.9 MHz) です。ビットストリームはフラッシュに書けます (`openFPGALoader -f`)。Z80 と 8088 は OS-9 から `subsel z80` / `subsel 8088` で切り替えて使います (同時には動かしません)。実機で、OS-9 Level 2 の SD カードからの起動、CP/M-80、CP/M-86、MS-DOS 1.25 / 2.0 (OS-9 の `dos` コマンド。Tiny BASIC など)、HDMI の文字画面、漢字 (`kanjild`)、320×240・256 色のフレームバッファと文字の重ね表示 (`gfx`) を確かめました。CP/M-80、CP/M-86、MS-DOS のプログラムからは、6809 に頼む (BDOS 112、`INT E2h`) か、フレームバッファをメモリとして直接書いて描けます ([docs/MANUAL.md](docs/MANUAL.md) の 6.8)。資源と Fmax は [docs/FPGA_RESOURCES.md](docs/FPGA_RESOURCES.md) の 7 章です。
@@ -59,7 +59,7 @@ sim09 は**読み取り専用**で使います (ディスクイメージはテ�
 |---|---|
 | `make test-z80` | Z80 の既知答えテスト 179 項目 |
 | `make test-8088` | 8088 の自己判定プログラム (nasm) + クロック数 + 割り込み 67 項目 |
-| `make test-mh` | 6809 ↔ Z80 / 8088 の統合 (メールボックス、doorbell の割り込み、共有 RAM、ウィンドウ、SMMU)、サブ CPU 単独、トレース、OS-9 Level 2 の起動 (サブ CPU なし/あり)、OS-9 上の `xrun`、**`cpm` で CP/M-80 と CP/M-86 のテストプログラム**を動かす、OS-9 の `cpp80` (6 項目)、**`dos` で MS-DOS 1.25 と 2.0 を 8088 で動かす** (`MATENRO_DOS_SRC` `MATENRO_DOS2_SRC` と `UASM` があれば。1.25 は 17 項目、2.0 は 20 項目 (実行モードの 4 項目を含む))、`MATENRO_HTC` があれば `cc80` で HI-TECH C まで通す、ドライバ `xlink` 3 項目 (Z80 と 8088、Z80 と BDOS を 3000 回繰り返す負荷試験)、外部のものを指定しないと、全部で 56 項目が通り (2026-11-19 に確認)、HI-TECH C、Turbo Pascal、DR のツール、MS-DOS の試験は `skip` と出ます。`MATENRO_HTC` `MATENRO_TP` `MATENRO_CPM` `MATENRO_DOS_SRC` などを指定すると、その分の項目が増えます |
+| `make test-mh` | 6809 ↔ Z80 / 8088 の統合 (メールボックス、doorbell の割り込み、共有 RAM、ウィンドウ、SMMU)、サブ CPU 単独、トレース、OS-9 Level 2 の起動 (サブ CPU なし/あり)、OS-9 上の `xrun`、**`cpm` で CP/M-80 と CP/M-86 のテストプログラム**を動かす、OS-9 の `cpp80` (6 項目)、**`dos` で MS-DOS 1.25 と 2.0 を 8088 で動かす** (`MATENRO_DOS_SRC` `MATENRO_DOS2_SRC` と `UASM` があれば。1.25 は 17 項目、2.0 は 20 項目 (実行モードの 4 項目を含む))、`MATENRO_HTC` があれば `cc80` で HI-TECH C まで通す、ドライバ `xlink` 3 項目 (Z80 と 8088、Z80 と BDOS を 3000 回繰り返す負荷試験)、外部のものを指定しないと、HI-TECH C、Turbo Pascal、DR のツール、MS-DOS、Pascal/MT+ の試験は `skip` と出ます。**68000 が付いたシミュレータ (下) では、CP/M-68K の 2 項目 (`os9_cpm68`: `.68k` の読み込みと再配置、BDOS 47・50・59・61〜63、例外、Z80 が `.68K` を断る) と、`private/CPM68K` にそろえた Pascal/MT+ の 2 項目 (`os9_pas68`: `pc68` で `TEST1.PAS` をコンパイルして実行) が増えます。** `MATENRO_CPM` `MATENRO_TP` `MATENRO_DOS2_SRC` と `UASM` を指定して、**92 項目が通りました (2026-12-05、約 4.5 分)。試験は、シミュレータに `-nohw` (実機の待ちのモデルを外す) を付けて呼ぶので、以前 (約 10 分) より速い**です。`MATENRO_HTC` `MATENRO_TP` `MATENRO_CPM` `MATENRO_DOS_SRC` などを指定すると、その分の項目が増えます |
 | `make test-asm` | 自作 Z80 アセンブラの既知の機械語 90 項目 |
 
 **テストの限界**: 期待値は資料から手で計算したものです。Z80 は公開テスト ZEXDOC (67 項目) を `cpm` 経由で、シミュレータと**実機の FPGA** (7.5 MHz、約 3 時間) の両方で通しました (リポジトリには入れていません)。実機の 1 回目は、7 項目目のあとで出力が止まりましたが、同じ条件で 2 回やり直すと 2 回とも完走し、原因は分かっていません ([docs/FPGA.md](docs/FPGA.md) の 9.3)。8086 の公開テストは**走らせていません**。
@@ -130,6 +130,18 @@ Hello from CP/M-80 on the Z80
 8088 のときは `-sub 8088` で起動して `cpm hello86.cmd abc` です。CP/M の CCP/BDOS/BIOS の実物は動かさない BDOS レベルの互換で、実物のソフトは
 ZEXDOC (Z80 の命令、67 項目)、HI-TECH C 3.09 のコンパイラ、Turbo Pascal 3.0 (編集、コンパイル、実行、保存)、Digital Research の `STAT` `ASM` `LOAD` `PIP` `ED` `DDT` と `MBASIC` 5.21 で確かめました。制約と仕組みは [docs/DESIGN.md](docs/DESIGN.md) の 12 章に書きました。
 
+### CP/M-68K と MC68008
+
+**MC68008** (FPGA 版は ao68000 のコアを、8 ビットのバスに包んだもの。シミュレータは Musashi) も、サブ CPU として差し込めます (`-sub 68008`、XID = 3)。FPGA 版は、Tang Nano 20K に **Z80 と 68008** を載せるビルド (`SUBS=z80_68k fpga/tn20k/scripts/build.sh boot`、OS-9 から `subsel 68008`) です (Logic 81%、CLS 88%、54 MHz。8088 とは載せ替えです)。
+
+* **`cpm`** が `.68k` (CP/M-68K の実行ファイル。再配置あり・なし) を動かします。BDOS の入口は `TRAP #2`。ファイルとコンソールは、CP/M-80 / CP/M-86 と同じエンジンです。BDOS 47 (連鎖)・50 (BIOS 直接)・59 (プログラム読み込み)・61〜63 も動きます。
+* **C**: CP/M-68K 1.3 の Alcyon C (`cp68 c068 c168 as68 lo68`) が、そのまま動きます。`cc68 hello` で `hello.c` から `hello.68k` まで。
+* **Pascal**: Pascal/MT+ 3.3 (Digital Research) が動きます。`pc68 test1` で `test1.pas` から `test1.68k` まで。
+* **道具**: 68k のアセンブラは binutils-m68k-linux-gnu (`tools/asm68k.sh`)。コンパイラ一式は `tools/cpm68k_d1.sh` が `/d1` に入れ、C と Pascal の自己試験をシミュレータで行います。
+* **速さ** (800 桁の円周率、実機、[bench/pi800/README.md](bench/pi800/README.md)): 68008 (Alcyon C) 94.9 秒、8088 (bcc) 354 秒、Z80 (HI-TECH C) 929 秒、6809 (CMOC) 3511 秒。コンパイラが違うので、CPU だけの比ではありません。
+
+68000 のシミュレータは、Musashi (MIT) を `private/musashi_dl/src` に置くと、`make` が自動で付けます (`git clone https://github.com/kstenerud/Musashi private/musashi_dl/src`)。CP/M-68K と Pascal/MT+ は配布元に条件があるので、リポジトリに入れていません ([CREDITS.md](CREDITS.md))。設計は [docs/TN20K.md](docs/TN20K.md) の 2.6 です。
+
 ### MS-DOS のプログラムを OS-9 から動かす (`dos`)
 
 8088 を載せた Tang Nano 20K の実機と、シミュレータ (`-sub 8088`) で動きます (9K にはありません)。OS-9 のコマンド `dos` (`os9/dos/`) が MS-DOS 1.25 または 2.0 を 8088 で起動して、**`cpm` のように、OS-9 のコマンドラインから DOS のプログラムを実行**します。カレントの OS-9 ディレクトリのファイルを DOS のディスクに出し入れします。
@@ -190,7 +202,7 @@ OS9:del DEMO.COM
 
 | オプション | 意味 |
 |---|---|
-| `-sub z80\|8088` | サブ CPU を差し込む (Level 2 のみ) |
+| `-sub z80\|8088\|68008` | サブ CPU を差し込む (Level 2 のみ。`68008` は、68000 のコア (Musashi) を入れたビルドだけ) |
 | `-subclock Hz` | サブ CPU のクロック (既定はその CPU の最大: Z80 8 MHz、8088 8 MHz) |
 | `-clock Hz` | 6809 のクロック (既定 2000000 = MC68B09E。sim09 は 1843200) |
 | `-m サイズ` | 6809 (OS-9) が使う RAM (既定 2M)。残りが 2MB までサブ CPU 用のプール |
@@ -201,6 +213,7 @@ OS9:del DEMO.COM
 | `-xquantum n` | 2 つの CPU を同期させる間隔 (6809 のサイクル数、既定 16) |
 | `-L1` | Level 1 のマシン (フラット 64KB、サブ CPU なし) |
 | `-max` | 実時間に合わせず全速で実行 |
+| `-nohw` | 実機の待ちのモデル (`-hw`、既定) を外す。時間を測らないとき (試験) は、これで 2〜3 倍速い |
 | `-nomemtest` | 電源投入時のメモリ検査をしない (実機と同じく、既定では `Matenro Memory >>>>…>>> OK 2048K` (行頭の `Matenro` で、素の sim09 の板と見分ける) を出す。手順は `src/memtest.c`) |
 | `-memfault アドレス` | (デバッグ) メモリ検査に、この物理アドレス (16 進) のビット固定故障を見せて `NG @アドレス` の表示を試す |
 
@@ -211,11 +224,12 @@ OS9:del DEMO.COM
 ## ファイル
 
 ```
-src/            sim09 の複製 (m6809 dis6809 console net vdisk dbg) + 変更 (machine main) + 新規 (subcpu.h z80.c i8088.c xlink.c/h)
-os9/            xrun.asm と cpm/ cpp/ cc80/ dos/ gfx/ demo/ (OS-9 Level 2 のコマンド `xrun` `cpm` `cpp80` `cc80` `dos` `gfx` とデモ)、sub/ (デモのサブ CPU プログラム)
+src/            sim09 の複製 (m6809 dis6809 console net vdisk dbg) + 変更 (machine main) + 新規 (subcpu.h z80.c i8088.c m68000.c xlink.c/h)
+os9/            xrun.asm と cpm/ cpm68/ cpp/ cc80/ cc68/ pc68/ dos/ gfx/ demo/ (OS-9 Level 2 のコマンド `xrun` `cpm` `cpp80` `cc80` `cc68` `pc68` `dos` `gfx` とデモ。`cpm68/` は 68008 側のシム)、sub/ (デモのサブ CPU プログラム)
 demo/           20K のデモの 8088 側 (mand88.asm stars88.asm cube88.asm)
-tools/          z80asm.py (Z80 アセンブラ)、mkcmd.py (CP/M-86 の .CMD を作る)、build_cpm.sh (OS-9 コマンドのビルド)、build_dosbin*.sh と build_dosrun.sh と mkdosimg.py (MS-DOS の部品とディスクイメージ)
-tests/          z80_test.c i8088_test.c (+ i8088/core.asm) matenro_test.py z80asm_test.py mh/xlink_test.asm cpm/ (CP/M のテストプログラム) cpp/ (cpp80 と cc80 の C ソース)
+tools/          z80asm.py (Z80 アセンブラ)、mkcmd.py (CP/M-86 の .CMD を作る)、build_cpm.sh (OS-9 コマンドのビルド)、asm68k.sh と mk68k.py と mk68kr.py と mkcpm68.sh (68k のプログラムを作る)、cpm68k_d1.sh (CP/M-68K の C と Pascal を `/d1` に入れる)、mk_ao68000.py (FPGA 用の 68008 のコアを作る)、build_dosbin*.sh と build_dosrun.sh と mkdosimg.py (MS-DOS の部品とディスクイメージ)
+tests/          z80_test.c i8088_test.c (+ i8088/core.asm) matenro_test.py z80asm_test.py mh/xlink_test.asm cpm/ (CP/M のテストプログラム) cpp/ (cpp80 と cc80 の C ソース) cpm68/ (CP/M-68K のテストプログラム)
+bench/pi800/   4 つの CPU で 800 桁の円周率を計る (結果と道具)
 docs/           MANUAL.md (ユーザーマニュアル) SETUP.md (clone から使うまで) DESIGN.md (設計・レジスタ仕様) FPGA.md (9K の検討と記録) TN20K.md (20K の設計と記録) FPGA_RESOURCES.md (資源とタイミング)
 fpga/           rtl/ (xlink.v z80_sub.v z80_soc.v)、sim/ (Verilator のテスト、テストベンチは Verilog: make -C fpga/sim)、synth/run.sh (Gowin で合成して資源を出す)
 fpga/tn9k/      Tang Nano 9K の SoC (rtl/、scripts/build.sh でビットストリーム、mkdisk.sh と mkdisk_d1.sh で SD イメージ、sim/ で RTL シミュレーション)
@@ -229,5 +243,6 @@ fpga/tn20k/     Tang Nano 20K の SoC (rtl/ に 20K 専用の matenro_soc.v な�
 * FPGA のタイミングの余裕は小さいです (9K は 67.5 MHz で 0.1〜0.5 ns、20K は 54 MHz に対して Fmax が 58.4 MHz)。実機では問題なく動いていますが、RTL を変えるたびに配置配線の結果が変わるので、毎回 `Total Negative Slack Summary` を見てください。
 * 実物の CP/M ソフトでの検証は ZEXDOC、HI-TECH C、Turbo Pascal 3.0、DR の標準ツールと MBASIC です (WordStar など他は未確認)。CP/M の CCP/BDOS/BIOS の実物、BIOS のディスクの入口 (コンソールの入口だけ用意)、複数ドライブ、ワイルドカードの名前変更は未対応。
 * MS-DOS は 1.25 と 2.0 だけです (2.0 のカーネルは Microsoft が公開した完成品を使います)。IBM PC 用の `BASIC.COM` は動きません。MS-DOS は 8088 を載せた 20K の実機とシミュレータで動きます (9K にはありません)。
+* MC68008 は、20 ビットのアドレスとバイト幅のバスを、ao68000 (32 ビットの Wishbone) の外側で作っています (`fpga/tn20k/rtl/m68008_sub.v`)。68008 のバスのタイミングは模擬しません。CP/M-68K は BDOS レベルの互換で、非連続配置 (`$601B`) は読めません。実物のソフトは、Alcyon C と Pascal/MT+ 3.3 だけで確かめました。68000 のシミュレータのコア (Musashi) と、CP/M-68K と Pascal/MT+ は、このリポジトリに入っていません (入手先は [CREDITS.md](CREDITS.md))。
 * シミュレータの待ちのモデルは近似です。命令の中のバスサイクルの順序や、割り込みの入り方などは、実機と同じではありません。8088 のクロック数は、プリフェッチキューを作っていないので近似で、命令の基準は Intel の資料です。
 * 8086 の外部テストスイートでの検証、サブ CPU の逆アセンブル付きトレース。

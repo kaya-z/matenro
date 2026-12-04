@@ -61,3 +61,6 @@ sim09 自身が参考にしたもの (sim09 の `CREDITS.md` より。これら�
 * **ao68000** (Aleksander Osman、Simplified BSD、2010): MC68008 のコア (`fpga/tn20k/rtl/m68008_sub.v` が包む)。リポジトリには**入れていません** (`private/ao68000/`、`tools/mk_ao68000.py` が Gowin 用に変換します)。
 * **Musashi** (Karl Stenerud、MIT): C のシミュレータの 68000 のコア (`src/m68000.c` がつなぐ)。リポジトリには**入れていません** (`private/musashi_dl/src`、`git clone https://github.com/kstenerud/Musashi`。Makefile が見つけたときだけ使います)。
 * **CP/M-68K 1.3** (Digital Research、Lineo の許諾、The Unofficial CP/M Web site の `68kv1_3.zip`): Alcyon C のコンパイラ一式 (`cp68 c068 c168 as68 lo68` とライブラリ、ヘッダ)。リポジトリには**入れていません** (`private/CPM68K/`、`tools/cpm68k_d1.sh` が `/d1` に入れます)。`.68k` のヘッダと再配置ワードの形式は、Digital Research の CP/M-68K Programmer's Guide (第 3 章) に従いました。
+* **Pascal/MT+ 3.3 for CP/M-68K** (Digital Research、Lineo の許諾、The Unofficial CP/M Web site の `mtplus68.zip`): `pc68` が動かす Pascal コンパイラ。リポジトリには**入れていません** (`private/CPM68K/pas`)。
+* **CMOC 0.1.100 / lwtools 4.25** (Pierre Sarrazin、GPL v3 / William Astle、GPL v3): `bench/pi800` の 6809 側のコンパイルに**使うだけ**です (リポジトリには入れていません)。
+* **bcc** (Bruce's C compiler、GPL v2、Debian の `bcc` パッケージ): 8088 側の `pi800` のコンパイルに**使うだけ**です。

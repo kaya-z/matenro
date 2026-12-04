@@ -159,7 +159,7 @@ MS-DOS 版 Turbo Pascal 3.0 (`private/TurboPascal/MSDOS/TURBO.COM`) の画面の
 * **`dos` の `-w=`:** `-w=1` は HDMI の画面 (`PTXT` を立て、終わるときに、消す)。`-w=2` は、メモリだけ (試験用)。MS-DOS 2.0 (`-v=2`) だけ。
 * **確認:** `make -C fpga/tn20k/sim hdmip` (SDRAM のモデルに置いた 2,000 マスを、HDMI の画面に出し、全画素を期待値と比べる: 誤り 0)。C のシミュレータの `make test-mh` に、`tests/dos/pctest.asm` (メモリと `INT 10h` とコンソールの自己検査: `PASS`) を足した。**実機で確認した (2026-11-18): `pctest` が PASS、そして Turbo Pascal 3.02A の IDE (`TURBO.COM`) が、HDMI の画面で動き、UART から送ったキーで、編集 (`e`)、`Ctrl-K D`、実行 (`r`) ができて、`Hello from Turbo Pascal on Matenro` が出た。** **そのあとの確認 (2026-11-18、実機):** TP で作った `.COM` (`HELLO.COM`) を、TP なしで、DOS から直接実行できる。`ClrScr`、`GotoXY`、`TextColor`、`TextBackground`、`Write` の色と位置、`Read(Kbd, c)` (UART のキー)、`ReadLn`、`Delay` が動く。ソースは、TP の `Q` で保存され (`Workfile ... not saved. Save (Y/N)?` に `y`)、`dos` の終了のときに、`HOSTOUT` が、OS-9 の `/d1/tpdos` に書き戻す。**未確認:** `Delay` の精度 (`INT 1Ah` が 1 秒単位)、矢印キーなどの拡張キー (UART からは ESC の列で入る)、グラフィックス (`GRAPH.BIN`)。止まった原因は、BIOS に `INT 1Ah` と `INT 16h` がなかったこと、CGA の状態ポート `3DAh` が 0FFh を返し続けたことの 2 つ (トレースは C のシミュレータで取った)。
 
-## 2.6 MC68008 を載せる検討 (2026-12-02。検討だけ。未実装)
+## 2.6 MC68008 を載せる検討 (2026-12-02。**実装済み**: 実機で CP/M-68K が動く。経過は 2.6.1 / 2.6.2、速度は 2.7)
 
 20K の実機に、新しいサブ CPU として MC68008 (8 ビットバス、アドレス 20 ビット = 1MB、68000 の命令セット) を載せ、i8088 は外す、という案の検討。**結論: 実装できる見込み。** 8088 とメモリの広さ (1MB) が同じで、XLINK / SMMU / 共有 RAM / 読み出しキャッシュ / 絵への直接書き込みを、そのまま使える。
 

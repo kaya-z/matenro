@@ -23,7 +23,7 @@ OS-9 のコマンドから CP/M や MS-DOS のプログラムを、そのまま�
 3. [FPGA 版 (Tang Nano 20K / 9K) を使う](#4-fpga-版-tang-nano-20k--9k-を使う)
 4. [OS-9 の起動のあと](#5-os-9-の起動のあと)
 5. [CP/M のプログラムを動かす (`cpm`)](#6-cpm-のプログラムを動かす-cpm)
-6. [C で書く: `cpp80` と `cc80`、Turbo Pascal](#7-c-で書く-cpp80-と-cc80)
+6. [C で書く: `cpp80` と `cc80`、Turbo Pascal](#7-c-で書く-cpp80-と-cc80)  (68008 の C と Pascal は 6.11)
 7. [`xrun` (サブ CPU に直接プログラムを渡す)](#8-xrun-サブ-cpu-に直接プログラムを渡す)
 8. [SD カードのイメージを作る](#9-sd-カードのイメージを作る)
 9. [FPGA のビットストリームを作る・書く](#10-fpga-のビットストリームを作る書く)
@@ -38,6 +38,7 @@ OS-9 のコマンドから CP/M や MS-DOS のプログラムを、そのまま�
 
 * OS-9 Level 2 のコマンドとアプリ (6809 側は sim09 と同じメモリマップ、物理 2MB、8KB × 8 ページの MMU)。
 * `cpm ファイル` で、Z80 では CP/M-80 の `.COM`、8088 では CP/M-86 の `.CMD` を実行。コンソールとファイルは OS-9 のものを使います。
+* **MC68008** (20K の `SUBS=z80_68k` のビルドと、シミュレータの `-sub 68008`): `cpm ファイル.68k` で CP/M-68K のプログラムを実行し、`cc68` で C、`pc68` で Pascal をコンパイルします (6.11)。
 * `dos プログラム` で、8088 に **MS-DOS 1.25 / 2.0** を載せて、DOS のプログラム (`.COM` `.EXE`、バッチ、DOS の内部コマンド) を OS-9 のコマンドラインから動かす (6.8、6.9)。シミュレータでも、20K の実機でも動きます。
 * 20K の実機では、HDMI の文字画面、漢字、320 × 240 · 256 色のフレームバッファに、6809、Z80、8088 から描く (6.8.2〜6.8.4、6.10 のデモ)。
 * OS-9 で作ったツールと CP/M のツールを続けて使う: C のソースを OS-9 の `cpp80` に通し、CP/M-80 の HI-TECH C でコンパイルして動かす (`cc80`)。
@@ -222,7 +223,7 @@ OS9:
 
 ```
 OS9:chx /d0/cmds        コマンドの場所を /d0/cmds にする
-OS9:subsel z80          (または subsel 8088) 使うサブ CPU を選ぶ。電源を入れた直後は 8088 (6.8.1)
+OS9:subsel z80          (または subsel 8088、68008 のビルドでは subsel 68008) 使うサブ CPU を選ぶ。電源を入れた直後は 2 番目の CPU (8088 または 68008) (6.8.1)
 ```
 
 **Tang Nano 9K** (またはドライバを使うシミュレータ) では、最初に次の 3 行を打ちます。
@@ -408,9 +409,9 @@ dos -v=2 -a=a.img          (BIOS は bios2.bin、カーネルは msdos.sys が�
 ### 6.8.1 サブ CPU を切り替える (`subsel`)
 
 ```
-subsel [z80|8088]
+subsel [z80|8088|68008]
 ```
-サブ CPU が Z80 か 8088 かを OS-9 の実行中に切り替えます (Tang Nano 20K の FPGA は両方のコアを持っています。シミュレータも同じレジスタを持ちます)。引数なしで今のサブ CPU を表示します。切り替えるとサブ CPU はリセットから始まるので、`cpm` や `dos` はそのあと実行します。9K の版 (Z80 だけ) では「サブ CPU は 1 つだけ」と出ます。
+サブ CPU が Z80 か 8088 (`SUBS=z80_68k` のビルドでは、Z80 か 68008) かを OS-9 の実行中に切り替えます (Tang Nano 20K の FPGA は両方のコアを持っています。シミュレータも同じレジスタを持ちます)。引数なしで今のサブ CPU を表示します。切り替えるとサブ CPU はリセットから始まるので、`cpm` や `dos` はそのあと実行します。9K の版 (Z80 だけ) では「サブ CPU は 1 つだけ」と出ます。
 
 ### 6.8.2 HDMI の漢字を読み込む (`kanjild`、Tang Nano 20K)
 
@@ -468,6 +469,8 @@ Z80 の CP/M-80、8088 の CP/M-86 と MS-DOS のプログラムから、6.8.3 �
 dos [-v=2] [-w=1] [-a=イメージ] [-t=作業用イメージ] プログラム [引数...]      例: dos -v=2 -a=dosrun2.img tbasic
 ```
 
+**もっと簡単に**: `/d0/dos` に `msdos.sys`、`bios2.bin`、`dosrun2.img` があれば (20K のカードにはあります)、`dos [-w=1] プログラム 引数` だけで動きます。いまのディレクトリに無いカーネルと BIOS とイメージは `/d0/dos/` から探し、`-v` と `-a` が無い実行モードで `/d0/dos/dosrun2.img` があれば MS-DOS 2.0 を選びます。例: `chd /d1/work`、`dos copy in.txt out.txt`。(実機で確認しました。)
+
 **`-w=1` (MS-DOS 2.0 だけ。Tang Nano 20K): IBM PC の文字画面で動かします。** 画面に直接書く DOS のプログラム (Turbo Pascal の IDE `TURBO.COM` など) のために、BIOS (`bios2.asm`) が、`B800:0000` の文字メモリ (80 × 25 マス、1 マスは文字と属性の 2 バイト) を持ち、`INT 10h` (00 モード、01 カーソルの形、02/03 カーソルの位置、06/07 スクロール、08 読み出し、09/0A 書き込み、0E ティッカ出力、0F モード) と DOS のコンソール出力を、そのメモリに書きます。キーボードの `INT 16h` (00 待つ、01 あるか、02 シフトの状態) と、時計の `INT 1Ah` (00 ティック数。55 ms 単位で進む。1 回目は 6809 の時刻と XLINK のマイクロ秒カウンタ、あとはマイクロ秒の経過から計算する) も BIOS にあります (Turbo Pascal が使う)。**矢印キーなどの拡張キー**は、端末の `ESC [ A` (上) `ESC [ B` `ESC [ C` `ESC [ D`、`ESC [ H` `ESC [ F`、`ESC [ 1 ~` … `6 ~` (Home、Ins、Del、End、PgUp、PgDn)、`ESC O P` … `S` (F1 〜 F4) を、`dos` (6809) が 20 ms 待って見分け、PC のスキャンコードにします (`INT 16h` AH=0 は AL=0、AH=スキャンコード。DOS のコンソール入力は 0 のあとにスキャンコード)。続きがなければ、ESC (1Bh) のままです。HDMI の文字画面が、そのメモリを読んで (`hdmi_pctext.v`、約 20 ms ごと。PC の色を端末の色に変える)、カーソルは BIOS が 6809 に伝えます (要求 31)。その間、OS-9 のコンソールの出力は、HDMI の画面には出ません (UART には出ます)。`dos` が終わると、文字画面は消去されて、OS-9 のものに戻ります。`-w=2` は、メモリだけ (HDMI のレジスタがない機械やシミュレータでの試験用: `tests/dos/pctest.asm`)。**Turbo Pascal 3.0 の IDE** (`TURBO.COM`、`TURBO.MSG` を、あるディレクトリに置いて、そこで): `cd /d1/tpdos`、`dos -v=2 -k=/d0/dos/msdos.sys -s=/d0/dos/bios2.bin -w=1 -a=/d0/dos/dosrun2.img -t=/d1/dostmp.img turbo` (カーネルと BIOS は、カレントのディレクトリから探すので、別の場所にあるときは `-k=`、`-s=` で指す)。起動して、`Include error messages (Y/N)?` に `n`、メニューで `e` (編集)、`Ctrl-K D` (編集の終了)、`r` (実行) などです。キーは、OS-9 のコンソール (UART) から入ります。
 
 `cpm hello.com abc` のように、**DOS のプログラムを OS-9 のコマンドラインから実行**します。`-` で始まらない最初の語から行末までが、DOS に渡すコマンドです (`.COM` や `.EXE`、`COPY` のような `COMMAND` の内部コマンドも、バッチファイルも書けます。`%` は使えません)。
@@ -513,6 +516,46 @@ Tang Nano 20K の HDMI (320 × 240、256 色) に、8088 と 6809 が一緒に�
   * **漢字**: `kanjild` のあと `ESC % G` (UTF-8) を出す。HCTL のビット 0 (漢字が読み込み済み) は、描画の共通処理 `g_probe` が消していたので、直した (今は保つ)。
   * ちらつきを減らすには、新しい絵を先に描いて、古い絵のはみ出しだけを消す (ボール)。辺ごとに「古い辺を消してから新しい辺」を続ける (立方体)。
 * **ファイル**: `demo/mand88.asm` `demo/stars88.asm` `demo/cube88.asm` (8088)、`os9/demo/mand09.asm` `ball09.asm` `cube09.asm` (6809)。カードには `fpga/tn20k/scripts/mkdisk.sh` が入れる (`race`、`demo2`、`demo3`、`show`、`*.bin`、`/d0/cmds` の `mand09` `ball09` `cube09`)。
+
+### 6.11 MC68008 と CP/M-68K (`cpm`、`cc68`、`pc68`)
+
+**用意**: 20K の実機は、`SUBS=z80_68k` で作ったビットストリーム (10.2) と、`cpm` `cc68` `pc68` を入れた `/d0`、`/d1/cpm68k` `/d1/pascal` を入れた `/d1` が要ります (9.2)。シミュレータは、68000 のコア (Musashi、MIT) が要ります: `git clone https://github.com/kstenerud/Musashi private/musashi_dl/src` のあと `make` (自動で付きます)。`./matenro -sub 68008 ...` で起動します。
+
+**プログラムを動かす**
+
+```
+OS9:subsel 68008                       (68008 のビルドの既定。確かめるだけ)
+OS9:cpm hello68r.68k                   CP/M-68K の実行ファイル (.68k)
+Hello, CP/M-68K!
+```
+
+`.68k` は、CP/M-68K の形式 (ヘッダ `$601A`、再配置あり・なし) です。再配置つきのファイルは、`$1100` に置いて動かします。非連続配置 (`$601B`) は読めません。拡張子の無い名前は、`.68K`、次に `.REL` を探します (BDOS 47 の連鎖で、そのまま使えます)。ファイルとコンソールは、CP/M-80 や CP/M-86 と同じように、OS-9 のものです。BDOS 47 (連鎖)、50 (BIOS 直接: コンソール、IOBYTE)、59 (プログラム読み込み)、61 (例外ベクタ)、62、63 (TPA) が使えます。例外は、`Exception nn at user address aaaaaaaa. Aborted.` と出て終わります。**Z80 に `.68K` を渡すと、`subsel 68008` を案内して終わります。**
+
+**C を書く (`cc68`)**: CP/M-68K 1.3 の Alcyon C です。
+
+```
+OS9:chd /d1/cpm68k
+OS9:cc68 hello                         hello.c から hello.68k まで (cp68 c068 c168 as68 lo68 を順に)
+cc68: done
+OS9:cpm hello.68k
+Hello from C on the MC68008
+```
+
+途中の工程でファイルができないと、`cc68: failed at the step 3` のように、どの工程か言って止まります。成功すると、途中のファイルを消します。**Alcyon C の癖**: `long` を `int` の変数で割った余りは、商が 16 ビットを超えると間違います (long の変数にコピーして使う)。`printf` に精度 (`%.4ld`) はありません。
+
+**Pascal を書く (`pc68`)**: Pascal/MT+ 3.3 (Digital Research) です。
+
+```
+OS9:chd /d1/pascal
+OS9:pc68 test1                         test1.pas から test1.68k まで (コンパイラのルートとオーバレイ、リンク)
+pc68: done
+OS9:cpm test1.68k
+This is just a test
+```
+
+**アセンブラ**: ホストでは、binutils-m68k-linux-gnu を使います (`tools/asm68k.sh FILE.s OUT.bin [アドレス]`)。`.68k` にするのは `tools/mk68k.py` (再配置なし) と `tools/mk68kr.py` (再配置あり)、まとめては `tools/mkcpm68.sh` です。
+
+**速さ**: 800 桁の円周率 (`bench/pi800`) は、68008 が約 95 秒で、Z80 の約 10 倍、8088 の約 4 倍です (コンパイラが違うので、目安です。[bench/pi800/README.md](../bench/pi800/README.md))。
 
 ## 7. C で書く: `cpp80` と `cc80`
 
@@ -660,6 +703,7 @@ MSDOS2_SRC=<MS-DOS の v2.0/source のディレクトリ> UASM=<uasm の実行�
 * SKK 辞書 (`jwp` 用) は、`SKK-JISYO.L` (`apt install skkdic`、`SKKJISYO=` で場所を指定) があれば作って `/d1/skk.dic` に入れます (無くても、カードはできます)。
 * MS-DOS 版の Turbo Pascal は、`TPDIR=<TURBO.COM と TURBO.MSG のあるディレクトリ>` があれば `/d1/tpdos` に入れます (リポジトリには入っていません)。
 * 第 2・第 3 引数を省くと、`/d0` だけ (`matenro20k_l2.dsk`) ができます。`/d0` だけを書き直すなら `sudo dd if=fpga/tn20k/build/matenro20k_l2.dsk of=/dev/sdX bs=1M count=1 conv=fsync` です (`/d1` は変わりません)。
+* **C と Pascal と pi800 (68008 用)**: `tools/cpm68k_d1.sh D1.dsk` が、`/d1` のイメージ (カードから `dd if=/dev/sdX of=d1.dsk bs=1M skip=128 count=64` で読み出したもの) に `/d1/cpm68k` (Alcyon C と、記号表 `AS68SYMB.DAT`)、`/d1/pascal` (Pascal/MT+ 3.3) を入れ、シミュレータで `hello.c` と `test1.pas` を通します (CP/M-68K 1.3 と Pascal/MT+ は `private/CPM68K` に置きます: [CREDITS.md](../CREDITS.md))。`bench/pi800/mkbench.sh OUTDIR D1.dsk` が、そこに `/d1/bench` (4 つの CPU の pi800) を足します。書き込みは `sudo dd if=D1.dsk of=/dev/sdX bs=1M seek=128 conv=fsync` (**書く前に `lsblk` でカードのデバイス名を確かめてください**)。
 * **`/d0` の空きは少ないです** (できあがりで `free /d0` は約 212 セクタ。MS-DOS の作業用イメージは 360 KB で、`/d0` に置けません。`dos` の `-t=/d1/dostmp.img` で `/d1` に置きます)。実行中に `Error #216` が何十行も出ますが、コマンドを入れる前に古いファイルを `del` しているためで、無害です。上の手順 (9K のカード全体を土台に、MS-DOS のソースと UASM を指定) は、通して実行し、192 MB のカードのイメージができることを確かめました (カードに書いての起動までは、この手順では確かめていません。ビットストリームを書いて動かした実機のカードは、同じスクリプトで作ったものです)。
 
 ### 9.3 注意
@@ -707,6 +751,7 @@ TV80=<TV80 のファイルのあるディレクトリ> SIM09=<sim09 の場所> f
 | `MEMTEST=0` | 起動時のメモリ検査を入れない (既定は入れる) |
 | `HDMI=0` `KANJI=0` | **20K**: HDMI の回路、漢字の回路を省く (既定は入れる) |
 | `SUBS=8088` | **20K**: 8088 だけにする (既定は Z80 と 8088 の両方) |
+| `SUBS=z80_68k` | **20K**: Z80 と **MC68008** (8088 の代わり。`private/ao68000` に ao68000 が要る: `tools/mk_ao68000.py` が FPGA 用に変える)。例: `SUBS=z80_68k TAG=_m68k fpga/tn20k/scripts/build.sh boot`。Logic 81%、CLS 88%、54 MHz。試験用の ROM は `xltest68` (`build.sh xltest68`) |
 | `CLKMHZ=54\|60\|67.5` | **20K**: システムクロック (既定 54。60 は余裕が小さく、67.5 は通りません) |
 | `WDOG=1 TAG=_wd` | **診断ビルド** ([10.4](#104-診断ビルド))。出力は `build/boot_wd/` |
 | `PLACE=n` | 配置の設定 (タイミングが通らないとき、別の値を試す) |
