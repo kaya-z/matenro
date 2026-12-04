@@ -14,7 +14,7 @@ python3 "$ROOT/tools/mk68k.py" "$OUT/hello68.bin" "$OUT/hello68.68k" 0x1100
 sh "$ROOT/tools/asm68k.sh" "$ROOT/tests/cpm68/cat68.s" "$OUT/cat68.bin" 0x1100
 python3 "$ROOT/tools/mk68k.py" "$OUT/cat68.bin" "$OUT/cat68.68k" 0x1100
 # the relocatable versions (linked at 0 and at $10000, the relocation words made from the difference)
-for n in hello68 cat68; do
+for n in hello68 cat68 ret68 misc68 ill68; do
   sh "$ROOT/tools/asm68k.sh" "$ROOT/tests/cpm68/$n.s" "$OUT/${n}_0.bin" 0
   sh "$ROOT/tools/asm68k.sh" "$ROOT/tests/cpm68/$n.s" "$OUT/${n}_1.bin" 0x10000
   python3 "$ROOT/tools/mk68kr.py" "$OUT/${n}_0.bin" "$OUT/${n}_1.bin" "$OUT/${n}r.68k"

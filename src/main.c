@@ -190,7 +190,7 @@ int main(int argc, char **argv)
     if (subname && strcmp(subname, "none")) {
         if (!level2) { fprintf(stderr, "a sub CPU needs the Level 2 machine\n"); return 2; }
         m->xl = xlink_create(m, subname, (uint32_t)subclock);
-        if (!m->xl) { fprintf(stderr, "unknown sub CPU '%s' (z80, 8088)\n", subname); return 2; }
+        if (!m->xl) { fprintf(stderr, "unknown sub CPU '%s' (z80, 8088, 68008)\n", subname); return 2; }
         for (i = 0; i < XL_BLOCKS; i++) m->xl->map[i] = (uint8_t)(xbase + i);
         m->xl->quantum = xquantum > 0 ? xquantum : 16;
         if (xwatch) {

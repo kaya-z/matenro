@@ -24,6 +24,12 @@ rp68     rmb   2                 pointer into iobuf
 wa68     rmb   3                 guest address of the word of the relocation word
 pend5    rmb   1                 the last relocation word was type 5 (upper word of a long)
 rb68     rmb   4                 a word or a long of the guest
+bp68     rmb   3                 the base page of the program that is loaded
+bplo68   rmb   3                 the limits of its memory (the TPA)
+bphi68   rmb   3
+tpal68   rmb   3                 the TPA limits that BDOS 63 gets and sets
+tpah68   rmb   3
+lpb68    rmb   3                 the address of a parameter block of the guest (BDOS 59, 61, 63)
 dseg     rmb   2                 DMA segment (0 for the Z80)
 doff     rmb   2                 DMA offset
 ptrp     rmb   2                 parameter of calcptr (big endian)

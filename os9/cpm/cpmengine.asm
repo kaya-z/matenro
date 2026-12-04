@@ -120,10 +120,15 @@ op3      lda   ,x+
          cmpa  #C$CR
          bne   op3
          leax  -1,x
+         stx   tmp16,u
          lda   subty,u
          cmpa  #2
          beq   op4
+         cmpa  #3
+         beq   op4b
          leay  extcom,pcr
+         bra   op5
+op4b     leay  ext68k,pcr
          bra   op5
 op4      leay  extcmd,pcr
 op5      ldb   #5
@@ -133,6 +138,19 @@ op6      lda   ,y+
          bne   op6
          lda   #READ.
          lbsr  openany
+         bcc   op9
+         lda   subty,u
+         cmpa  #3
+         bne   op9
+         ldx   tmp16,u                CP/M-68K: .68K, then .REL
+         leay  ext68r,pcr
+         ldb   #5
+op7      lda   ,y+
+         sta   ,x+
+         decb
+         bne   op7
+         lda   #READ.
+         lbsr  openany
 op9      ldx   argp,u
          rts
 opf      orcc  #1
@@ -140,6 +158,10 @@ opf      orcc  #1
 extcom   fcc   ".COM"
          fcb   C$CR
 extcmd   fcc   ".CMD"
+         fcb   C$CR
+ext68k   fcc   ".68K"
+         fcb   C$CR
+ext68r   fcc   ".REL"
          fcb   C$CR
 
 * ------------------------------------------------------------------
@@ -905,7 +927,10 @@ dispatch clr   r_al,u
          rola
          ldd   d,x
          jmp   d,x
-dsp2     cmpa  #37
+dsp2     ldb   subty,u
+         cmpb  #3
+         lbeq  disp68                 CP/M-68K: its own functions first
+dsp2o    cmpa  #37
          lbeq  f_nop                  reset drive: nothing to do
          cmpa  #40
          lbeq  f_wrrnd                write random with zero fill

@@ -106,6 +106,7 @@ wrs9     rts
 
          use   cpmengine.asm
 f_gfx    rts                       (the graphics of cpm: not in this module)
+disp68   lbra  dsp2o               (CP/M-68K: not in this module)
 
          emod
 eom      equ   *

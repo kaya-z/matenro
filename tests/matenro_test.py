@@ -30,6 +30,9 @@ def check(name, ok, detail=''):
 
 def run(cmd, timeout=60, **kw):
     env = dict(os.environ, LC_ALL='C')
+    if cmd and cmd[0] == SIM and '-hw' not in cmd and '-nohw' not in cmd:
+        cmd = [SIM, '-nohw'] + list(cmd[1:])            # the model of the board's waits (the default of the simulator) is two thirds of the time of a test: only the tests that ask for -hw use it
+    kw.setdefault('stdin', subprocess.DEVNULL)      # the simulator reads the console from stdin: the caller's stdin must not matter
     return subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=timeout, env=env, **kw)
 
 
@@ -594,6 +597,34 @@ def os9_subsel(tmp):
     check('subsel: a wrong argument is refused', 'usage: subsel' in out, out[-300:])
 
 
+def os9_cpm68(tmp):
+    """CP/M-68K on the MC68008 (the simulator needs the 68000 core Musashi: see the Makefile): programs with and without relocation, a file,
+    the BDOS functions of CP/M-68K (47 50 59 61 62 63, tests/cpm68/misc68.s), the message of an exception, the Z80 refusing a .68K program"""
+    if not os.path.isdir(OS9):
+        return
+    probe = run([SIM, '-sub', '68008', '-nt', '-maxcount', '1', '-rom', os.path.join(OS9, 'os9v2.rom')]).stdout.decode(errors='replace')
+    if 'unknown sub CPU' in probe:
+        print('skip CP/M-68K (the simulator has no 68000: git clone https://github.com/kstenerud/Musashi into private/musashi_dl/src, make)')
+        return
+    files = {}
+    for n in ('hello68.68k', 'hello68r.68k', 'cat68r.68k', 'ret68r.68k', 'misc68r.68k', 'ill68r.68k'):
+        files[n] = open(os.path.join(tmp, 'cpmbuild', n), 'rb').read()
+    files['note'] = b'hello file\r\x1a'
+    sc = []
+    for c in ('cpm hello68.68k', 'cpm hello68r.68k', 'cpm cat68r.68k note', 'cpm misc68r.68k', 'cpm ill68r.68k'):
+        sc += ['send "%s\\r"' % c, 'expect "OS9:"']
+    out, d = os9_session(tmp, 'cpm68', '68008', files, sc, timeout=200)
+    out = out.replace('\r', '')
+    check('CP/M-68K: a program at its text start and a relocatable one (hello68, hello68r), a file (cat68r)',
+          out.count('Hello, CP/M-68K!') >= 3 and 'hello file' in out, out[-900:])
+    check('CP/M-68K: BDOS 63 61 62 50 59 47 (the TPA, a vector with a handler, supervisor, the BIOS, a program loaded and called, a chain)',
+          all(t in out for t in ('63 ok', '61: the handler', '61 ok', '62 ok', '50 ok', 'the child (RTS)', '59 ok')) and 'FAIL' not in out
+          and out.index('59 ok') < out.rindex('Hello, CP/M-68K!'), out[-900:])
+    check('CP/M-68K: an exception gets the message of the BDOS', 'Exception 04 at user address 00001100. Aborted.' in out, out[-400:])
+    out, d = os9_session(tmp, 'cpm68z', 'z80', {'hello68.68k': files['hello68.68k']}, ['send "cpm hello68.68k\\r"', 'expect "OS9:"'], timeout=100)
+    check('CP/M-68K: the Z80 says (subsel 68008) to a .68K program', 'the sub CPU is the Z80 (subsel 68008)' in out, out[-300:])
+
+
 def os9_bigdisk(tmp):
     """/d1 as a hard disk (tools/mkrbf.py): an empty RBF volume of 24576 sectors (the allocation map fills 12 sectors, the
     old limit of tools/growdisk.py was 2048 sectors); 1 MB files beyond the first map sector, read back, deleted, the free
@@ -923,6 +954,7 @@ def main():
         os9_dos(tmp)
         os9_dos2(tmp)
         os9_subsel(tmp)
+        os9_cpm68(tmp)
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
     print('%d tests, %d failed' % (total, fails))

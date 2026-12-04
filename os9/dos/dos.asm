@@ -2,6 +2,7 @@
 ********************************************************************
 * dos - run MS-DOS 1.25 on the 8088 of 摩天楼 (Matenro) from OS-9 Level 2
 *
+*   dos [-w=1] program [arguments]      (run mode: MS-DOS 2.0 from /d0/dos, nothing else to type)
 *   dos [-k=kernel] -a=image [-b=image] [-c=image] [-d=image] [-p=printer] [-i=auxin] [-o=auxout]
 *
 *   -k=file   the MS-DOS kernel (default msdos.sys in the current data directory)
@@ -89,6 +90,8 @@ kbc      rmb   1
 kbs      rmb   1                 the scan code if kbc is an extended key (kbc = 0), else 0
 rawf     rmb   1                 the terminal is in the raw mode
 done     rmb   1                 leave
+vset     rmb   1                 -v= was given
+fbbuf    rmb   48                a default name looked for in /d0/dos
 tnm      rmb   2                 -t=: the work image of the run mode (default dostmp.img in the current directory)
 cmdp     rmb   2                 run mode: the command line (a program and its arguments), 0 = none
 scrp     rmb   2                 run mode: the keys typed ahead for DOS (0 = none)
@@ -115,6 +118,37 @@ name     fcs   /dos/
 
          use   bios.inc
 
+* open the file X names (CR terminated), mode A; a name without a / that is not found is looked for in /d0/dos/ too
+openfb   sta   tmp8,u
+         pshs  x
+         os9   I$Open
+         bcc   ofb9
+         ldx   ,s
+         lda   ,x
+         cmpa  #'/'
+         beq   ofbf
+         leay  fbbuf,u
+         leax  sysdir,pcr
+ofb1     lda   ,x+
+         beq   ofb2
+         sta   ,y+
+         bra   ofb1
+ofb2     ldx   ,s
+ofb3     lda   ,x+
+         sta   ,y+
+         cmpa  #C$CR
+         bne   ofb3
+         leax  fbbuf,u
+         lda   tmp8,u
+         os9   I$Open
+ofb9     leas  2,s
+         rts
+ofbf     orcc  #1
+         bra   ofb9
+sysdir   fcc   "/d0/dos/"
+         fcb   0
+sysimg   fcc   "/d0/dos/dosrun2.img"
+         fcb   C$CR
 defk     fcc   "msdos.sys"
          fcb   C$CR
 x0name   fcc   "/x0"
@@ -171,6 +205,7 @@ st1      clr   >XCTL                 hold the 8088 in reset
          clr   pcs,u
          lda   #1
          sta   ver,u
+         clr   vset,u
          ldd   #RQLIN
          std   rqad,u
          ldd   #0
@@ -228,6 +263,7 @@ op2d     cmpa  #'V'
          lbeq  op2v
          lda   #1
 op2v     sta   ver,u
+         inc   vset,u
          bra   op4
 op2e     cmpa  #'T'
          bne   op2f
@@ -258,7 +294,22 @@ op4      lda   ,x+                   skip the name
 op5      leax  -1,x
          lbra  op1
 runarg   stx   cmdp,u                run mode: the rest of the line is the command
-opend    ldd   dname,u               drive A: is needed (run mode: the image dosrun.img)
+opend    tst   vset,u                run mode without -v and -a: MS-DOS 2.0 of /d0/dos if it is there
+         bne   opd00
+         ldd   dname,u
+         bne   opd00
+         ldd   cmdp,u
+         beq   opd00
+         leax  sysimg,pcr
+         lda   #READ.
+         os9   I$Open
+         bcs   opd00
+         os9   I$Close
+         lda   #2
+         sta   ver,u
+         leax  sysimg,pcr
+         stx   dname,u
+opd00    ldd   dname,u               drive A: is needed (run mode: the image dosrun.img)
          bne   opd1
          ldd   cmdp,u
          lbeq  usage
@@ -274,7 +325,7 @@ opd2
          stx   kname,u
 op6      ldx   kname,u
          lda   #READ.
-         os9   I$Open
+         lbsr  openfb
          lbcs  nofile
          sta   path,u
          lbsr  openaux
@@ -396,7 +447,7 @@ load2    ldd   #RQLIN2
          bne   l2a
          leax  defb2,pcr
 l2a      lda   #READ.
-         os9   I$Open
+         lbsr  openfb
          lbcs  nofile
          sta   bpath,u
          clr   lin,u
@@ -1146,7 +1197,7 @@ mktemp   ldx   tnm,u
          stx   tnm,u
 mt0      ldx   dname,u
          lda   #READ.
-         os9   I$Open
+         lbsr  openfb
          lbcs  nofile
          sta   hp,u
          ldx   tnm,u

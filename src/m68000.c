@@ -112,9 +112,9 @@ static uint64_t m68k_insns(void *v) { return ((m68k_sub_t *)v)->insns; }
 static void m68k_dump(void *v, FILE *f)
 {
     cur = v;
-    fprintf(f, "PC=%06X SR=%04X SP=%08X D0=%08X D1=%08X A0=%08X A1=%08X\n", m68k_get_reg(NULL, M68K_REG_PC), m68k_get_reg(NULL, M68K_REG_SR),
+    fprintf(f, "PC=%06X SR=%04X SP=%08X D0=%08X D1=%08X A0=%08X A1=%08X A5=%08X A6=%08X\n", m68k_get_reg(NULL, M68K_REG_PC), m68k_get_reg(NULL, M68K_REG_SR),
             m68k_get_reg(NULL, M68K_REG_SP), m68k_get_reg(NULL, M68K_REG_D0), m68k_get_reg(NULL, M68K_REG_D1),
-            m68k_get_reg(NULL, M68K_REG_A0), m68k_get_reg(NULL, M68K_REG_A1));
+            m68k_get_reg(NULL, M68K_REG_A0), m68k_get_reg(NULL, M68K_REG_A1), m68k_get_reg(NULL, M68K_REG_A5), m68k_get_reg(NULL, M68K_REG_A6));
 }
 
 const sub_cpu_ops_t sub_cpu_m68k = {
