@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: MIT
-// m68008_fx_sub.v (v1.1) - the MC68008 sub CPU of the Matenro machine without a memory: FX68K (68000 core, cycle exact) + an 8 bit bus + XLINK + SMMU
+// m68008_fx_sub.v (v1.2) - the MC68008 sub CPU of the Matenro machine without a memory: FX68K (68000 core, cycle exact) + an 8 bit bus + XLINK + SMMU
 //
 // The same ports as m68008_sub.v (the ao68000 version) and z80_sub.v / i8088_sub.v: the 6809 side is the register port m_* of the XLINK and the window
 // port win_*; the memory of the CPU goes out through a request / acknowledge port (mem_*, one byte per request), which the SoC connects to the
 // arbiter.  Added for FX68K: mem_rdata32 / mem_w32ok, the 32 bit word of a wide read of the read cache (see below).  Design: docs/TN20K.md 2.6.3.
 //
 // The core is FX68K (Jorge Cwik, GPL v3; not part of this repository: private/fx68k, see CREDITS.md).  It is a 68000 with a 16 bit bus, and it runs
-// at the clock of a real chip: one CPU clock = CDIV clocks of the system (67.5 MHz / 8 = 8.4375 MHz; the core gets the two phase enables enPhi1 and
+// at the clock of a real chip: one CPU clock = CDIV clocks of the system (54 MHz / 7 = 7.714 MHz; the core gets the two phase enables enPhi1 and
 // enPhi2, CDIV / 2 clocks apart).  To get the cycles of a 68008 (8 bit bus: a word is two bus cycles of 4 clocks), every access with both strobes
 // (UDS and LDS: a word, and each half of a long) is held for WWAIT more CPU clocks by DTACK.  A byte access is 4 clocks, as on the 68008.
 //   (Differences to a real 68008: the address is 20 bits, as in the 48 pin package; the core does word and long accesses at even addresses only, an
@@ -31,7 +31,7 @@
 //   The interrupt acknowledge cycle (FC = 7) is answered with VPA (autovector) as on the 68000 (the core waits for the E clock).
 module m68008_fx_sub #(
     parameter [16:0] CLK_KHZ = 17'd67500,    // clk in kHz
-    parameter        CDIV    = 8,            // system clocks per CPU clock (even, 4 or more): 67.5 MHz / 8 = 8.4375 MHz
+    parameter        CDIV    = 8,            // system clocks per CPU clock (4 or more; odd: the two phases are CDIV/2 and CDIV-CDIV/2 clocks apart): 54 MHz / 7 = 7.714 MHz
     parameter        WWAIT   = 4             // extra CPU clocks of a word access (the second byte of the 8 bit bus: 4)
 ) (
     input  wire        clk,

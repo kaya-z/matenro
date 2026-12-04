@@ -53,7 +53,7 @@ else
     python3 "$SIM09/scripts/bin2hex.py" "$SIM09/../../fuzix/images/bootrom.bin" > "$B/rom.hex"
 fi
 cp "$HERE/../vendor/mcl86/mcl86_ucode.hex" "$B/mcl86_ucode.hex"
-# SUBS=z80_68k: Z80 + MC68008 in place of the 8088.  CORE68=fx68k (default): FX68K (private/fx68k, GPL v3), 8.4375 MHz, 8 bit bus by wait states, wide reads
+# SUBS=z80_68k: Z80 + MC68008 in place of the 8088.  CORE68=fx68k (default): FX68K (private/fx68k, GPL v3), 7.714 MHz (54 MHz / 7; 67.5 MHz gives lines in the HDMI picture), 8 bit bus by wait states, wide reads
 # (docs/TN20K.md 2.6.3); CORE68=ao68000: the first version, ao68000 (private/ao68000) at the system clock (2.6)
 CORE68=${CORE68:-fx68k}
 if [ "${SUBS:-both}" = z80_68k ] && [ "$CORE68" = fx68k ]; then

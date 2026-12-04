@@ -391,8 +391,8 @@ void xlink_catch_up(xlink_t *x)
             c = x->ops->step(x->cpu);
             x->nmi_req = 0;
             x->t_ps += (uint64_t)c * x->period_ps;
-            if (x->m->hw_waits && x->ops->id == 3)         /* the 68008: the waits of the SDRAM on a miss of the read cache, 1.68 % of the clocks (pi800 on the board: 226.97 s, in the simulator 222.55 s without -hw; one program) */
-                x->t_ps += (uint64_t)c * x->period_ps * 168 / 10000;
+            if (x->m->hw_waits && x->ops->id == 3)         /* the 68008: the waits of the SDRAM on a miss of the read cache, 2.2 % of the clocks (54 MHz / 7: pi800 on the board 248.59 s, in the simulator 243.19 s without -hw; one program) */
+                x->t_ps += (uint64_t)c * x->period_ps * 220 / 10000;
             if (x->m->hw_waits && x->ops->id != 3) {      /* the sub CPU waits for the PSRAM (not the 68008: it reads the SDRAM through the read cache, 32 bit words; the miss is not measured yet) */
                 unsigned rd = (unsigned)(x->sub_reads - r0), wr = (unsigned)(x->sub_writes - w0);
                 if (x->ops->bus_cycles) x->ops->bus_cycles(x->cpu, &rd, &wr);     /* the real bus cycles (prefetch) */

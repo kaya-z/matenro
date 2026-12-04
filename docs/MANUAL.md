@@ -499,6 +499,7 @@ Tang Nano 20K の HDMI (320 × 240、256 色) に、8088 と 6809 が一緒に�
 | ファイル | 内容 | 時間 |
 |---|---|---|
 | `shell <race` | **マンデルブロ競演**: 8088 が画面の上半分を真ん中から上へ、6809 (`mand09`) が下半分を真ん中から下へ描く (同じ仕事量)。終わると各 CPU の所要時間 (8088 が約 1.7 倍速い) を画面に出し、8 秒そのまま表示する | 約 2 分 |
+| `shell <race68` | **マンデルブロ競演 (68008)**: `race` の 8088 を MC68008 (FX68K、7.714 MHz) に替えたもの。68008 (`mand68.bin`、`demo/mand68.s`) が上半分、6809 (`mand09`) が下半分を描く。絵も仕事量も `race` と同じ (画素は 8088 版と全部一致)。画面のタイトルと時間の文字は「68008」になる (`mand09` が `XID` で選ぶ)。20K の `z80_68k` ビルドで使う | 約 2 分 |
 | `shell <demo2` | **星空とボール**: 8088 が星 128 個を 3 層の速さで流し、6809 (`ball09`) が影つきのボールを跳ねさせる。タイトルは日本語で、文字画面に出る。キーで終了 | キーまで |
 | `shell <demo3` | **3D ワイヤーフレーム**: 8088 (`cube88.bin`) が立方体を回し、遠近法で投影して 12 本の辺をブレゼンハム線で描く (約 21 フレーム/秒)。6809 (`cube09`) は 1 秒ごとにフレーム数を読み、FPS を文字画面に出す。キーで終了 | キーまで |
 | `shell <show` | 上の 3 つを順に (星空と立方体は 25 秒ずつ)。最後に `gfx off` で文字画面に戻る | 約 3 分 |
@@ -515,7 +516,7 @@ Tang Nano 20K の HDMI (320 × 240、256 色) に、8088 と 6809 が一緒に�
   * **文字画面は 25 行**。改行が多いとタイトルがスクロールで消える。タイトルは、デモが動き出す直前に、1 回で出す (あとのシェルのメッセージで流れてしまう)。
   * **漢字**: `kanjild` のあと `ESC % G` (UTF-8) を出す。HCTL のビット 0 (漢字が読み込み済み) は、描画の共通処理 `g_probe` が消していたので、直した (今は保つ)。
   * ちらつきを減らすには、新しい絵を先に描いて、古い絵のはみ出しだけを消す (ボール)。辺ごとに「古い辺を消してから新しい辺」を続ける (立方体)。
-* **ファイル**: `demo/mand88.asm` `demo/stars88.asm` `demo/cube88.asm` (8088)、`os9/demo/mand09.asm` `ball09.asm` `cube09.asm` (6809)。カードには `fpga/tn20k/scripts/mkdisk.sh` が入れる (`race`、`demo2`、`demo3`、`show`、`*.bin`、`/d0/cmds` の `mand09` `ball09` `cube09`)。
+* **ファイル**: `demo/mand88.asm` `demo/stars88.asm` `demo/cube88.asm` (8088)、`demo/mand68.s` (68008)、`os9/demo/mand09.asm` `ball09.asm` `cube09.asm` (6809)。カードには `fpga/tn20k/scripts/mkdisk.sh` が入れる (`race`、`demo2`、`demo3`、`show`、`*.bin`、`/d0/cmds` の `mand09` `ball09` `cube09`)。
 
 ### 6.11 MC68008 と CP/M-68K (`cpm`、`cc68`、`pc68`)
 
@@ -751,7 +752,7 @@ TV80=<TV80 のファイルのあるディレクトリ> SIM09=<sim09 の場所> f
 | `MEMTEST=0` | 起動時のメモリ検査を入れない (既定は入れる) |
 | `HDMI=0` `KANJI=0` | **20K**: HDMI の回路、漢字の回路を省く (既定は入れる) |
 | `SUBS=8088` | **20K**: 8088 だけにする (既定は Z80 と 8088 の両方) |
-| `SUBS=z80_68k` | **20K**: Z80 と **MC68008** (8088 の代わり)。既定のコアは **FX68K** (`private/fx68k` に要る: `git clone https://github.com/ijor/fx68k`。`tools/mk_fx68k.py` が変える)。システムクロックは `CLKMHZ=67.5` で、68008 は 8.4375 MHz。`CORE68=ao68000` で、ao68000 (`private/ao68000`) の版も作れます。例: `SUBS=z80_68k CLKMHZ=67.5 TAG=_fx68k fpga/tn20k/scripts/build.sh boot`。試験用の ROM は `xltest68` (`build.sh xltest68`) |
+| `SUBS=z80_68k` | **20K**: Z80 と **MC68008** (8088 の代わり)。既定のコアは **FX68K** (`private/fx68k` に要る: `git clone https://github.com/ijor/fx68k`。`tools/mk_fx68k.py` が変える)。システムクロックは既定の 54 MHz で、68008 は 54 ÷ 7 = 7.714 MHz (`CLKMHZ=67.5` は HDMI の絵に横線が出るので使わない)。`CORE68=ao68000` で、ao68000 (`private/ao68000`) の版も作れます。例: `SUBS=z80_68k TAG=_fx68k fpga/tn20k/scripts/build.sh boot`。試験用の ROM は `xltest68` (`build.sh xltest68`) |
 | `CLKMHZ=54\|60\|67.5` | **20K**: システムクロック (既定 54。60 は余裕が小さく、67.5 は通りません) |
 | `WDOG=1 TAG=_wd` | **診断ビルド** ([10.4](#104-診断ビルド))。出力は `build/boot_wd/` |
 | `PLACE=n` | 配置の設定 (タイミングが通らないとき、別の値を試す) |

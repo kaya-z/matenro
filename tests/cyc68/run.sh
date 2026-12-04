@@ -11,7 +11,7 @@ gcc -O2 -DHAVE_M68K -I"$ROOT/private/musashi_dl/src" -I"$ROOT/build_musashi" -o 
     "$ROOT"/build_musashi/m68kcpu.o "$ROOT"/build_musashi/m68kops.o "$ROOT"/build_musashi/m68kdasm.o "$ROOT"/build_musashi/softfloat.o -lm
 make -C "$ROOT/fpga/tn20k/sim" -s cyc68 >/dev/null
 RB=$ROOT/fpga/tn20k/sim/build_cyc68
-python3 "$ROOT/tests/cyc68/mk_cyc68.py" >/dev/null 2>&1 || true
+(cd "$ROOT/tests/cyc68" && python3 mk_cyc68.py >/dev/null 2>&1) || true       # the generator writes cyc68_N.s into the directory it is run in
 PARTS=${PARTS:-$(ls "$ROOT"/tests/cyc68/cyc68_*.s | sed 's/.*cyc68_\([0-9]*\)\.s/\1/' | sort -n)}
 : > "$B/all.txt"
 for n in $PARTS; do

@@ -301,12 +301,12 @@ typedef struct {
     uint64_t busy_clk;               /* clocks one access of the other CPU holds the memory */
     uint64_t z80_rd, z80_wr;         /* clocks the Z80 is held for a read / write */
     uint32_t e_hz;                   /* the E clock */
-    uint64_t sd_ps;                  /* the time of one sector access of the SD card (-hw): the difference between the board and the simulator, per operation */
+    uint64_t sd_rd_ps, sd_wr_ps;     /* the time of one sector read / write of the SD card (-hw): the difference between the board and the simulator, per operation */
 } hw_board_t;
 static const hw_board_t hw_boards[] = {
-    { "9k",  14815ull, 10.4,  5.4, 1.0,  1.0,  1.0, 9ull, 27ull, 18ull, 1875000, 0ull },
-    { "20k", 18519ull, 0.1, 0.1, 0.002, 0.002, 0.002, 9ull, 27ull, 18ull, 1928571, 500000000ull },
-    { "20k-nocache", 18519ull, 12.5, 12.5, 0.91, 0.91, 0.91, 9ull, 27ull, 18ull, 1928571, 500000000ull },
+    { "9k",  14815ull, 10.4,  5.4, 1.0,  1.0,  1.0, 9ull, 27ull, 18ull, 1875000, 0ull, 0ull },
+    { "20k", 18519ull, 0.1, 0.1, 0.002, 0.002, 0.002, 9ull, 27ull, 18ull, 1928571, 1300000000ull, 500000000ull },
+    { "20k-nocache", 18519ull, 12.5, 12.5, 0.91, 0.91, 0.91, 9ull, 27ull, 18ull, 1928571, 1300000000ull, 500000000ull },
 };
 static const hw_board_t *hwb = &hw_boards[0];
 int machine_set_board(const char *name)
@@ -499,7 +499,7 @@ void do_disk_write(machine_t *m, int off, uint8_t cmd)
         do_vdisk(m, cmd);
         return;
     }
-    if (m->hw_waits) m->stall_ps += hwb->sd_ps;       /* 20K: 0.5 ms per sector (copy of a file 0.48, the start of a program 0.52 ms: measured on the board, 2026-12-05) */
+    if (m->hw_waits) m->stall_ps += (cmd == 0x81) ? hwb->sd_rd_ps : hwb->sd_wr_ps;       /* 20K at 54 MHz: a sector read 1.3 ms, a write 0.5 ms more than the simulator (copy of a file, the start of a program: measured on the board, 2026-12-05) */
     drv = r[1];
     lsn = ((long)r[2] << 16) | (r[3] << 8) | r[4];
     buf = (uint16_t)((r[5] << 8) | r[6]);

@@ -1039,8 +1039,8 @@ module matenro_soc #(
     );
 `ifdef SUB68K
 `ifdef FX68K
-    // SUBS=z80_68k: the MC68008 (FX68K at CLK_HZ / C68_DIV = 8.4375 MHz, wide reads of the read cache) in place of the 8088 (SUBSEL 3)
-    localparam C68_DIV = (CLK_HZ >= 60000000) ? 8 : 6;
+    // SUBS=z80_68k: the MC68008 (FX68K at CLK_HZ / C68_DIV = 7.714 MHz at 54 MHz, wide reads of the read cache) in place of the 8088 (SUBSEL 3)
+    localparam C68_DIV = (CLK_HZ >= 60000000) ? 8 : 7;      // 54 MHz / 7 = 7.714 MHz (67.5 MHz / 8 = 8.4375 MHz gave lines in the HDMI picture)
     m68008_fx_sub #(.CLK_KHZ(CLK_HZ / 1000), .CDIV(C68_DIV)) sube (
 `else
     m68008_sub #(.CLK_KHZ(CLK_HZ / 1000)) sube (                // SUBS=z80_68k: the MC68008 (ao68000) in place of the 8088 (SUBSEL 3)

@@ -301,13 +301,14 @@ build_m68k/obj/Vtb: ../rtl/m68008_sub.v ../rtl/xlink.v ../rtl/shr_ap.v tb_m68k.v
 # The same with FX68K (m68008_fx_sub.v: 8.4375 MHz, 8 bit bus by wait states, wide read): expected console 41 78 78 7D AA DD 44 77, and the cycle lengths of the buses.
 # FX68K (GPL v3) is not part of the repository: private/fx68k (git clone https://github.com/ijor/fx68k; docs/TN20K.md 2.6.3).
 FX68K ?= $(abspath ../../../private/fx68k)
+CDIVV ?= 8        # CPU clock = system clock / CDIVV (make CDIVV=7 after removing build_m68kfx / build_cyc68)
 m68kfx: build_m68kfx/obj/Vtb
 	cd build_m68kfx && obj/Vtb | tee out.txt | tail -50; grep -q "m68k: OK" out.txt
 build_m68kfx/obj/Vtb: ../rtl/m68008_fx_sub.v ../rtl/xlink.v ../rtl/shr_ap.v tb_m68k_fx.v $(FX68K)/fx68k_vl.sv
 	mkdir -p build_m68kfx
 	cp $(FX68K)/microrom.mem $(FX68K)/nanorom.mem build_m68kfx/
 	cd build_m68kfx && verilator -Wno-fatal -Wno-lint -Wno-style -Wno-DECLFILENAME -Wno-WIDTH -Wno-TIMESCALEMOD -Wno-INITIALDLY -Wno-BLKSEQ -Wno-UNOPTFLAT -Wno-CASEINCOMPLETE -Wno-BLKANDNBLK \
-	  --binary --timing -Mdir obj --top-module tb_m68k_fx ../../rtl/m68008_fx_sub.v ../../rtl/xlink.v ../../rtl/shr_ap.v $(FX68K)/fx68k_vl.sv $(FX68K)/fx68kAlu_nl.sv $(FX68K)/uaddrPla.sv ../tb_m68k_fx.v -o Vtb
+	  -DCDIVV=$(CDIVV) --binary --timing -Mdir obj --top-module tb_m68k_fx ../../rtl/m68008_fx_sub.v ../../rtl/xlink.v ../../rtl/shr_ap.v $(FX68K)/fx68k_vl.sv $(FX68K)/fx68kAlu_nl.sv $(FX68K)/uaddrPla.sv ../tb_m68k_fx.v -o Vtb
 .PHONY: m68kfx
 $(FX68K)/fx68k_vl.sv: $(FX68K)/fx68k.sv ../../../tools/mk_fx68k.py
 	python3 ../../../tools/mk_fx68k.py $(FX68K)
@@ -318,5 +319,5 @@ build_cyc68/obj/Vtb: ../rtl/m68008_fx_sub.v ../rtl/xlink.v ../rtl/shr_ap.v tb_cy
 	mkdir -p build_cyc68
 	cp $(FX68K)/microrom.mem $(FX68K)/nanorom.mem build_cyc68/
 	cd build_cyc68 && verilator -Wno-fatal -Wno-lint -Wno-style -Wno-DECLFILENAME -Wno-WIDTH -Wno-TIMESCALEMOD -Wno-INITIALDLY -Wno-BLKSEQ -Wno-UNOPTFLAT -Wno-CASEINCOMPLETE -Wno-BLKANDNBLK \
-	  --binary --timing -Mdir obj --top-module tb_cyc68 ../../rtl/m68008_fx_sub.v ../../rtl/xlink.v ../../rtl/shr_ap.v $(FX68K)/fx68k_vl.sv $(FX68K)/fx68kAlu_nl.sv $(FX68K)/uaddrPla.sv ../tb_cyc68.v -o Vtb
+	  -DCDIVV=$(CDIVV) --binary --timing -Mdir obj --top-module tb_cyc68 ../../rtl/m68008_fx_sub.v ../../rtl/xlink.v ../../rtl/shr_ap.v $(FX68K)/fx68k_vl.sv $(FX68K)/fx68kAlu_nl.sv $(FX68K)/uaddrPla.sv ../tb_cyc68.v -o Vtb
 .PHONY: cyc68

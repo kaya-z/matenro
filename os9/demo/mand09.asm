@@ -4,6 +4,8 @@
 * MS-DOS program)
 *
 *   subsel 8088 ; mand09 s ; xrun -l=400 mand88.bin ; mand09 r      (the file race of /d0)
+*   subsel 68008 ; mand09 s ; xrun mand68.bin ; mand09 r   (race68)
+*   the 68008 half is demo/mand68.s; the title and the time say 68008
 *
 * The picture of the HDMI screen (320 x 240) is the Mandelbrot set, upside down mirror symmetric:
 * the 8088 draws the 120 rows above the middle (from the
@@ -29,6 +31,7 @@ atrv     set   ReEnt+rev
 rev      set   $00
 edition  set   1
 
+XID      equ   $FFCC
 XIDX     equ   $FFCD
 XDAT     equ   $FFCE
 XE_MI    equ   $08
@@ -74,7 +77,7 @@ name     fcs   /mand09/
 
 msgnoreg fcc   "mand09: no frame buffer (Tang Nano 20K only)"
          fcb   C$CR
-msgwait  fcc   "mand09: waiting for the 8088"
+msgwait  fcc   "mand09: waiting for the sub CPU"
          fcb   C$CR
 title
          fcb   $1b,$25,$47,$1b,$5b,$32,$4a,$1b,$5b,$48,$0d,$0a
@@ -86,7 +89,19 @@ title
          fcb   $bc,$94,$3a,$20,$38,$30,$38,$38,$20,$e5,$af,$be
          fcb   $20,$36,$38,$30,$39,$1b,$5b,$30,$6d
 titlee   equ   *
+title2
+         fcb   $1b,$25,$47,$1b,$5b,$32,$4a,$1b,$5b,$48,$0d,$0a
+         fcb   $1b,$5b,$31,$3b,$33,$37,$6d,$20,$20,$e6,$91,$a9
+         fcb   $e5,$a4,$a9,$e6,$a5,$bc,$20,$20,$4d,$41,$54,$45
+         fcb   $4e,$52,$4f,$0d,$0a,$1b,$5b,$30,$3b,$33,$36,$6d
+         fcb   $20,$20,$e3,$83,$9e,$e3,$83,$b3,$e3,$83,$87,$e3
+         fcb   $83,$ab,$e3,$83,$96,$e3,$83,$ad,$e7,$ab,$b6,$e6
+         fcb   $bc,$94,$3a,$20,$36,$38,$30,$30,$38,$20,$e5,$af,$be
+         fcb   $20,$36,$38,$30,$39,$1b,$5b,$30,$6d
+title2e  equ   *
 s8       fcc   "8088 "
+         fcb   0
+s68      fcc   "68008 "
          fcb   0
 s6       fcc   "6809 "
          fcb   0
@@ -151,7 +166,12 @@ wr2      ldd   #0
          lda   #1
          leax  title,pcr
          ldy   #titlee-title
-         os9   I$Write
+         ldb   >XID                the 68008: its own title
+         cmpb  #3
+         bne   wr3
+         leax  title2,pcr
+         ldy   #title2e-title2
+wr3      os9   I$Write
          clr   k,u
 rowlp    lbsr  row
          ldx   #1                  one tick for the others: the console must answer while the picture is drawn
@@ -473,7 +493,11 @@ texts    leax  t8,u
          ldd   #0
          std   oy,u
          leax  s8,pcr
-         lbsr  puts
+         ldb   >XID
+         cmpb  #3
+         bne   tx1
+         leax  s68,pcr
+tx1      lbsr  puts
          ldd   #218
          std   oy,u
          ldd   #8

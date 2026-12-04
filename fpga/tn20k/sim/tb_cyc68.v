@@ -1,3 +1,6 @@
+`ifndef CDIVV
+`define CDIVV 8
+`endif
 // SPDX-License-Identifier: MIT
 // tb_cyc68.v (v1.0) - the cycle benchmark tests/cyc68/cyc68.s on m68008_fx_sub.v (FX68K): the CPU clocks (the clock enable of the core, enPhi2) at each
 // console byte; the memory answers in 3 clocks (like a hit of the read cache), the words as a whole (mem_w32ok).  make -C sim cyc68
@@ -11,7 +14,7 @@ module tb_cyc68;
     wire mem_req, mem_wr; wire [20:0] mem_addr, mem_lk; wire [7:0] mem_wdata;
     reg  mem_ack = 0; reg [7:0] mem_rdata = 0; reg [31:0] mem_rdata32 = 0;
     wire con_we, pwr_we, halted; wire [7:0] con_data, pwr_data; wire [39:0] dbg;
-    m68008_fx_sub #(.CLK_KHZ(17'd67500), .CDIV(8)) dut (
+    m68008_fx_sub #(.CLK_KHZ(17'd67500), .CDIV(`CDIVV)) dut (
         .clk(clk), .rst(rst), .m_addr(m_addr), .m_re(m_re), .m_we(m_we), .m_wdata(m_wdata), .m_rdata(m_rdata), .m_wait(m_wait), .m_win(m_win),
         .sub_on(sub_on), .irq_o(irq_o), .firq_o(firq_o),
         .win_req(win_req), .win_wr(win_wr), .win_addr(win_addr), .win_wdata(win_wdata), .win_ack(1'b0), .win_rdata(8'd0),

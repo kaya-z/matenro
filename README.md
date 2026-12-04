@@ -132,7 +132,7 @@ ZEXDOC (Z80 の命令、67 項目)、HI-TECH C 3.09 のコンパイラ、Turbo P
 
 ### CP/M-68K と MC68008
 
-**MC68008** (FPGA 版は **FX68K** (サイクルが正確な 68000) を、MC68008 の 8 ビットのバスに包んだもの。クロックは 8.4375 MHz。ao68000 も選べます。シミュレータは Musashi で、実機とのサイクルの差は 2% 以内) も、サブ CPU として差し込めます (`-sub 68008`、XID = 3)。FPGA 版は、Tang Nano 20K に **Z80 と 68008** を載せるビルド (`SUBS=z80_68k fpga/tn20k/scripts/build.sh boot`、OS-9 から `subsel 68008`) です (システムクロック 67.5 MHz、68008 は 67.5 ÷ 8 = 8.4375 MHz。8088 とは載せ替えです。FX68K は GPL v3 で、リポジトリには入れていません: [CREDITS.md](CREDITS.md))。
+**MC68008** (FPGA 版は **FX68K** (サイクルが正確な 68000) を、MC68008 の 8 ビットのバスに包んだもの。クロックは 7.714 MHz (54 MHz ÷ 7)。ao68000 も選べます。シミュレータは Musashi で、実機とのサイクルの差は 2% 以内) も、サブ CPU として差し込めます (`-sub 68008`、XID = 3)。FPGA 版は、Tang Nano 20K に **Z80 と 68008** を載せるビルド (`SUBS=z80_68k fpga/tn20k/scripts/build.sh boot`、OS-9 から `subsel 68008`) です (システムクロック 54 MHz、68008 は 54 ÷ 7 = 7.714 MHz (67.5 MHz では HDMI の絵に横線が出た)。8088 とは載せ替えです。FX68K は GPL v3 で、リポジトリには入れていません: [CREDITS.md](CREDITS.md))。
 
 * **`cpm`** が `.68k` (CP/M-68K の実行ファイル。再配置あり・なし) を動かします。BDOS の入口は `TRAP #2`。ファイルとコンソールは、CP/M-80 / CP/M-86 と同じエンジンです。BDOS 47 (連鎖)・50 (BIOS 直接)・59 (プログラム読み込み)・61〜63 も動きます。
 * **C**: CP/M-68K 1.3 の Alcyon C (`cp68 c068 c168 as68 lo68`) が、そのまま動きます。`cc68 hello` で `hello.c` から `hello.68k` まで。

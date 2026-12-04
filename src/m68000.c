@@ -257,10 +257,10 @@ static void m68k_dump(void *v, FILE *f)
 
 const sub_cpu_ops_t sub_cpu_m68k = {
     .name = "68008",
-    .desc = "Motorola MC68008 (Musashi core), 8.4375 MHz (FX68K on the board, 67.5 MHz / 8; the 8 bit bus of the MC68008), 1MB memory space",
+    .desc = "Motorola MC68008 (Musashi core), 7.714 MHz (FX68K on the board, 54 MHz / 7; the 8 bit bus of the MC68008), 1MB memory space",
     .id = 3,
     .addr_bits = 20,
-    .max_hz = 8437500,
+    .max_hz = 7714285,
     .create = m68k_create,
     .destroy = m68k_destroy,
     .reset = m68k_reset,
