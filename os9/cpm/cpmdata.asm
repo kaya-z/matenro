@@ -9,16 +9,16 @@ lin      rmb   3                 sub CPU linear address for rdsub / wrsub / setw
 fcblin   rmb   3
 rqlin    rmb   3                 linear address of the request block
 ts68     rmb   3                 CP/M-68K: text start
-lt68     rmb   2                 text, data, bss sizes (low words)
-ld68     rmb   2
-lb68     rmb   2
-cn68     rmb   2
+lt68     rmb   3                 text, data, bss sizes (24 bit)
+ld68     rmb   3
+lb68     rmb   3
+cn68     rmb   3
 ad68     rmb   3
 rf68     rmb   2                 relocation flag of the header (0 = relocation words follow)
 hts68    rmb   3                 text start of the header
 bias68   rmb   3                 load address - text start
-ls68     rmb   2                 size of the symbol table (low word)
-rc68     rmb   2                 relocation bytes left in the file
+ls68     rmb   3                 size of the symbol table (24 bit)
+rc68     rmb   3                 relocation bytes left in the file
 rn68     rmb   2                 relocation bytes left in iobuf
 rp68     rmb   2                 pointer into iobuf
 wa68     rmb   3                 guest address of the word of the relocation word

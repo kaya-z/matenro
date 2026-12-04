@@ -22,6 +22,14 @@ for f in $FILES; do cp "$X/$f" "$T/v0/$(basename $f)"; done
 # a text file of CP/M ends at the first ^Z (the headers of the distribution have what follows it: the text of the file ends there)
 for h in "$T"/v0/*.H; do python3 -I -c "import sys; d=open(sys.argv[1],'rb').read(); i=d.find(b'\\x1a'); open(sys.argv[1],'wb').write(d if i<0 else d[:i])" "$h"; done
 cp "$ROOT/tests/cpm68/hello.c" "$T/v0/HELLO.C"
+PAS=${PASCAL68K:-$ROOT/private/CPM68K/pas}       # Pascal/MT+ 3.3 for CP/M-68K (mtplus68.zip of the Unofficial CP/M Web site), if it is there
+PASFILES=
+if [ -f "$PAS/MT68.68K" ]; then
+  PASFILES="MT68.68K MT68.000 PASLIB.L68 FPREALS.L68 FULLHEAP.O TEST1.PAS PPRIME.PAS"
+  for f in $PASFILES; do cp "$PAS/$f" "$T/v0/$f"; done
+  cp "$X/DISK3/LO68.REL" "$T/v0/LO68.REL"
+fi
+cp "$T/b/pc68" "$T/v0/pc68"
 cp "$T/b/cpm" "$T/v0/cpm"
 {
   echo 'timeout 900000000'; echo 'expect "OS9:"'; echo 'send "chx /d0/cmds\r"'; echo 'expect "OS9:"'
@@ -40,8 +48,21 @@ cp "$T/b/cpm" "$T/v0/cpm"
            "del hello.i" "del hello.1" "del hello.2" "del hello.3" "del hello.s" "del hello.o" "del AS68INIT" "del AS68INIT.O"; do
     echo "send \"$c\\r\""; echo 'expect "OS9:"'
   done
+  if [ -n "$PASFILES" ]; then
+    echo 'send "copy /v0/pc68 /d0/cmds/pc68\r"'; echo 'expect "OS9:"'; echo 'send "attr /d0/cmds/pc68 e pe r pr\r"'; echo 'expect "OS9:"'
+    echo 'send "makdir /d1/pascal\r"'; echo 'expect "OS9:"'
+    for f in $PASFILES LO68.REL; do echo "send \"copy /v0/$f /d1/pascal/$f\\r\""; echo 'expect "OS9:"'; done
+    echo 'send "chd /d1/pascal\r"'; echo 'expect "OS9:"'
+    echo 'send "pc68 test1\r"'; echo 'expect "OS9:"'
+    echo 'send "cpm test1.68k\r"'; echo 'expect "OS9:"'
+    for c in "del TEST1.ERR" "del COMNDATA.DAT" "del PASTEMP.TOK"; do echo "send \"$c\\r\""; echo 'expect "OS9:"'; done
+    echo 'send "dir /d1/pascal\r"'; echo 'expect "OS9:"'
+  fi
   echo 'send "dir /d1/cpm68k\r"'; echo 'expect "OS9:"'; echo 'quit'
 } > "$T/s.txt"
 "$ROOT/matenro" -max -m 1M -sub 68008 -rom "$SIM09/os9/os9v2.rom" -0 "$D0" -1 "$D1" -v "$T/v0" -script "$T/s.txt" 2>&1 | tr '\r' '\n' | grep -v '^$' | tee "$T/log.txt" | sed -n '/cpm hello.68k/,/del hello.i/p'
+if [ -n "$PASFILES" ]; then
+  grep -q "All Done" "$T/log.txt" && echo "cpm68k_d1: Pascal/MT+ compiles and runs test1.pas on the simulator: OK" || { echo "cpm68k_d1: the Pascal self test FAILED"; sed -n '/pc68 test1/,$p' "$T/log.txt" | head -20; rm -rf "$T"; exit 1; }
+fi
 grep -q "Hello from C on the MC68008" "$T/log.txt" && echo "cpm68k_d1: the C compiler runs on the simulator: OK" || { echo "cpm68k_d1: the self test FAILED"; sed -n '/cpm cp68/,$p' "$T/log.txt" | head -30; rm -rf "$T"; exit 1; }
 rm -rf "$T"

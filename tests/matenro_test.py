@@ -189,7 +189,7 @@ def build_cpm(tmp):
     """assemble the OS-9 commands cpm, xrun, reboot, etime, subsel, bdos, cpp80 and dos (tools/build_cpm.sh); returns the output directory"""
     out = os.path.join(tmp, 'cpmbuild')
     r = run([os.path.join(ROOT, 'tools', 'build_cpm.sh'), out])
-    if r.returncode != 0 or r.stdout.count(b'0 Pass 2 errors') != 19:
+    if r.returncode != 0 or r.stdout.count(b'0 Pass 2 errors') != 20:
         raise RuntimeError('build_cpm.sh failed: ' + r.stdout.decode(errors='replace'))
     return out
 
@@ -212,7 +212,7 @@ def os9_session(tmp, tag, cpu, files, script_lines, timeout=180, driver=False, k
     if d1:                                              # another disk image as /d1
         shutil.copy(d1, os.path.join(d, 'WORK.dsk'))
     shutil.copytree(os.path.join(OS9, 'level2', 'cmds'), os.path.join(d, 'v0', 'cmds'))
-    for n in ('cpm', 'xrun', 'cpp80', 'xlink', 'x0', 'reboot', 'etime', 'bdos', 'duo', 'dos', 'subsel', 'kanjild', 'gfx'):
+    for n in ('cpm', 'xrun', 'cpp80', 'xlink', 'x0', 'reboot', 'etime', 'bdos', 'duo', 'dos', 'subsel', 'kanjild', 'gfx', 'pc68'):
         if n in keep:                                   # keep the command of the OS-9 disk of sim09 (the same name)
             continue
         shutil.copy(os.path.join(tmp, 'cpmbuild', n), os.path.join(d, 'v0', 'cmds', n))
@@ -625,6 +625,31 @@ def os9_cpm68(tmp):
     check('CP/M-68K: the Z80 says (subsel 68008) to a .68K program', 'the sub CPU is the Z80 (subsel 68008)' in out, out[-300:])
 
 
+def os9_pas68(tmp):
+    """Pascal/MT+ 3.3 for CP/M-68K (not part of this project: private/CPM68K/pas, mtplus68.zip of the Unofficial CP/M Web site, and LO68.REL of
+    CP/M-68K 1.3 in private/CPM68K/x/DISK3): pc68 compiles TEST1.PAS (the root and, by BDOS 47, the overlay) and links it, the program runs"""
+    pas = os.environ.get('MATENRO_PAS68', os.path.join(ROOT, 'private', 'CPM68K', 'pas'))
+    lo = os.environ.get('MATENRO_LO68', os.path.join(ROOT, 'private', 'CPM68K', 'x', 'DISK3', 'LO68.REL'))
+    if not os.path.isdir(OS9):
+        return
+    if not os.path.exists(os.path.join(pas, 'MT68.68K')) or not os.path.exists(lo):
+        print('skip Pascal/MT+ for CP/M-68K (MATENRO_PAS68: the directory with MT68.68K, MT68.000, PASLIB.L68, FPREALS.L68, FULLHEAP.O, TEST1.PAS; MATENRO_LO68: LO68.REL)')
+        return
+    probe = run([SIM, '-sub', '68008', '-nt', '-maxcount', '1', '-rom', os.path.join(OS9, 'os9v2.rom')]).stdout.decode(errors='replace')
+    if 'unknown sub CPU' in probe:
+        return
+    files = {}
+    for n in ('MT68.68K', 'MT68.000', 'PASLIB.L68', 'FPREALS.L68', 'FULLHEAP.O', 'TEST1.PAS'):
+        files[n] = open(os.path.join(pas, n), 'rb').read()
+    files['LO68.REL'] = open(lo, 'rb').read()
+    out, d = os9_session(tmp, 'pas68', '68008', files, ['send "pc68 test1\\r"', 'expect "OS9:"', 'send "cpm test1.68k\\r"', 'expect "OS9:"'], timeout=600)
+    out = out.replace('\r', '')
+    check('Pascal/MT+ for CP/M-68K: pc68 compiles TEST1.PAS (0 errors: the root and the overlay by BDOS 47) and links it',
+          'ERRORS:       0' in out and 'PASCAL/MT+68K COMPILATION COMPLETE' in out and 'pc68: done' in out, out[-900:])
+    check('Pascal/MT+ for CP/M-68K: the program runs (WRITELN of text and integers)',
+          'This is just a test' in out and '\n10\n' in out and 'All Done' in out, out[-500:])
+
+
 def os9_bigdisk(tmp):
     """/d1 as a hard disk (tools/mkrbf.py): an empty RBF volume of 24576 sectors (the allocation map fills 12 sectors, the
     old limit of tools/growdisk.py was 2048 sectors); 1 MB files beyond the first map sector, read back, deleted, the free
@@ -955,6 +980,7 @@ def main():
         os9_dos2(tmp)
         os9_subsel(tmp)
         os9_cpm68(tmp)
+        os9_pas68(tmp)
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
     print('%d tests, %d failed' % (total, fails))

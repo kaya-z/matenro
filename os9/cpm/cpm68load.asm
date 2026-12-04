@@ -92,8 +92,8 @@ l68f     clr   tpal68,u              the TPA: $1000 - $EF000
          sta   >XCTL                 go
          lbra  serve
 
-* read the header (28 bytes) from the path: the sizes, the relocation flag, the text start.
-* Carry set if it is not a .68k file (or too big for the 16 bit sizes here)
+* read the header (28 bytes) from the path: the sizes (24 bit), the relocation flag, the text start.
+* Carry set if it is not a .68k file (or a size is 16 MB or more)
 rdhdr68  leax  iobuf,u
          ldy   #28
          lda   path,u
@@ -107,22 +107,27 @@ rdhdr68  leax  iobuf,u
          bne   rh_bad
          ldd   iobuf+26,u
          std   rf68,u
-         ldd   iobuf+2,u
-         bne   rh_bad                a size of 64 KB or more
-         ldd   iobuf+6,u
-         bne   rh_bad
-         ldd   iobuf+10,u
-         bne   rh_bad
-         ldd   iobuf+14,u
-         bne   rh_bad                a symbol table of 64 KB or more
+         lda   iobuf+2,u
+         ora   iobuf+6,u
+         ora   iobuf+10,u
+         ora   iobuf+14,u
+         bne   rh_bad                a size of 16 MB or more
+         lda   iobuf+3,u
+         sta   lt68,u
          ldd   iobuf+4,u
-         std   lt68,u
+         std   lt68+1,u
+         lda   iobuf+7,u
+         sta   ld68,u
          ldd   iobuf+8,u
-         std   ld68,u
+         std   ld68+1,u
+         lda   iobuf+11,u
+         sta   lb68,u
          ldd   iobuf+12,u
-         std   lb68,u
+         std   lb68+1,u
+         lda   iobuf+15,u
+         sta   ls68,u
          ldd   iobuf+16,u
-         std   ls68,u
+         std   ls68+1,u
          lda   iobuf+23,u
          anda  #$0F
          sta   hts68,u
@@ -131,6 +136,37 @@ rdhdr68  leax  iobuf,u
          andcc #$FE
          rts
 rh_bad   orcc  #1
+         rts
+
+* 24 bit counters (X points at one): Z if it is zero / Y = the smaller of 256 and the counter / the counter -= Y
+c3z      lda   ,x
+         ora   1,x
+         ora   2,x
+         rts
+c3y      ldy   #256
+         lda   ,x
+         bne   c3y9
+         lda   1,x
+         bne   c3y9
+         ldb   2,x
+         clra
+         tfr   d,y
+c3y9     rts
+c3sub    pshs  y
+         ldd   1,x
+         subd  ,s++
+         std   1,x
+         lda   ,x
+         sbca  #0
+         sta   ,x
+         rts
+* ad68 += the 24 bit number at X
+ad68l    ldd   1,x
+         addd  ad68+1,u
+         std   ad68+1,u
+         lda   ,x
+         adca  ad68,u
+         sta   ad68,u
          rts
 
 * load the program that follows the header: the path is behind the header; ts68 = the load address,
@@ -144,21 +180,22 @@ ldprog   ldd   rf68,u
          lda   ts68,u
          sbca  hts68,u
          sta   bias68,u
-lp0      ldd   lt68,u
-         addd  ld68,u
-         std   cn68,u
+lp0      ldd   lt68+1,u              the bytes of the text and the data
+         addd  ld68+1,u
+         std   cn68+1,u
+         lda   lt68,u
+         adca  ld68,u
+         sta   cn68,u
 * text and data
          lda   ts68,u
          sta   lin,u
          ldd   ts68+1,u
          std   lin+1,u
-l68a     ldd   cn68,u
+l68a     leax  cn68,u
+         lbsr  c3z
          beq   l68z
-         ldy   #256
-         cmpd  #256
-         bhs   l68b
-         tfr   d,y
-l68b     pshs  y
+         lbsr  c3y
+         pshs  y
          lda   path,u
          leax  iobuf,u
          os9   I$Read
@@ -167,54 +204,53 @@ l68b     pshs  y
          leax  iobuf,u
          pshs  y
          lbsr  wrsub
-         ldd   cn68,u
-         subd  ,s++
-         std   cn68,u
+         puls  y
+         leax  cn68,u
+         lbsr  c3sub
          bra   l68a
 l68z     ldd   rf68,u
          lbne  l68r9                 absolute: no relocation words
 * the symbol table is skipped, then one relocation word for each word of the text and the data
-         ldd   ls68,u
-         std   cn68,u
-l68s     ldd   cn68,u
+         lda   ls68,u
+         sta   cn68,u
+         ldd   ls68+1,u
+         std   cn68+1,u
+l68s     leax  cn68,u
+         lbsr  c3z
          beq   l68t
-         ldy   #256
-         cmpd  #256
-         bhs   l68s2
-         tfr   d,y
-l68s2    pshs  y
+         lbsr  c3y
+         pshs  y
          lda   path,u
          leax  iobuf,u
          os9   I$Read
          puls  y
          lbcs  lp_err
-         pshs  y
-         ldd   cn68,u
-         subd  ,s++
-         std   cn68,u
+         leax  cn68,u
+         lbsr  c3sub
          bra   l68s
-l68t     ldd   lt68,u
-         addd  ld68,u
-         std   rc68,u
+l68t     ldd   lt68+1,u
+         addd  ld68+1,u
+         std   rc68+1,u
+         lda   lt68,u
+         adca  ld68,u
+         sta   rc68,u
          lda   ts68,u
          sta   wa68,u
          ldd   ts68+1,u
          std   wa68+1,u
          clr   pend5,u
-l68u     ldd   rc68,u
+l68u     leax  rc68,u
+         lbsr  c3z
          beq   l68r9
-         ldy   #256
-         cmpd  #256
-         bhs   l68u2
-         tfr   d,y
-l68u2    sty   rn68,u
+         lbsr  c3y
+         sty   rn68,u
          lda   path,u
          leax  iobuf,u
          os9   I$Read
          lbcs  lp_err
-         ldd   rc68,u
-         subd  rn68,u
-         std   rc68,u
+         leax  rc68,u
+         ldy   rn68,u
+         lbsr  c3sub
          leax  iobuf,u
          stx   rp68,u
 l68w     ldd   rn68,u
@@ -231,29 +267,29 @@ l68r9    lda   ts68,u
          sta   ad68,u
          ldd   ts68+1,u
          std   ad68+1,u
-         ldd   lt68,u
-         lbsr  ad68add
-         ldd   ld68,u
-         lbsr  ad68add
+         leax  lt68,u
+         lbsr  ad68l
+         leax  ld68,u
+         lbsr  ad68l
          lda   ad68,u
          sta   lin,u
          ldd   ad68+1,u
          std   lin+1,u
          lbsr  clriob
-         ldd   lb68,u
-         std   cn68,u
-l68c     ldd   cn68,u
+         lda   lb68,u
+         sta   cn68,u
+         ldd   lb68+1,u
+         std   cn68+1,u
+l68c     leax  cn68,u
+         lbsr  c3z
          beq   l68d
-         ldy   #256
-         cmpd  #256
-         bhs   l68e
-         tfr   d,y
-l68e     leax  iobuf,u
+         lbsr  c3y
+         leax  iobuf,u
          pshs  y
          lbsr  wrsub
-         ldd   cn68,u
-         subd  ,s++
-         std   cn68,u
+         puls  y
+         leax  cn68,u
+         lbsr  c3sub
          bra   l68c
 * the base page: the limits of the TPA and the addresses of the segments
 l68d     lbsr  clriob
@@ -273,22 +309,38 @@ l68d     lbsr  clriob
          sta   iobuf+9,u             start of the text
          ldd   ad68+1,u
          std   iobuf+10,u
-         ldd   lt68,u
-         std   iobuf+14,u            length of the text
-         lbsr  ad68add
+         lda   lt68,u
+         sta   iobuf+13,u            length of the text
+         ldd   lt68+1,u
+         std   iobuf+14,u
+         leax  lt68,u
+         lbsr  ad68l
          lda   ad68,u
          sta   iobuf+17,u            start of the data
          ldd   ad68+1,u
          std   iobuf+18,u
-         ldd   ld68,u
+         lda   ld68,u
+         sta   iobuf+21,u            length of the data
+         ldd   ld68+1,u
          std   iobuf+22,u
-         lbsr  ad68add
+         leax  ld68,u
+         lbsr  ad68l
          lda   ad68,u
          sta   iobuf+25,u            start of the bss
          ldd   ad68+1,u
          std   iobuf+26,u
-         ldd   lb68,u
+         lda   lb68,u
+         sta   iobuf+29,u            length of the bss
+         ldd   lb68+1,u
          std   iobuf+30,u
+         leax  lb68,u                the free memory behind the bss (the highest address of the TPA - the end of the bss):
+         lbsr  ad68l                 the startup code of Pascal MT+ puts its stack and its heap there
+         ldd   bphi68+1,u
+         subd  ad68+1,u
+         std   iobuf+34,u
+         lda   bphi68,u
+         sbca  ad68,u
+         sta   iobuf+33,u
          lda   bp68,u
          sta   lin,u
          ldd   bp68+1,u
@@ -640,12 +692,12 @@ lp_fit   lda   ts68,u
          sta   ad68,u
          ldd   ts68+1,u
          std   ad68+1,u
-         ldd   lt68,u
-         lbsr  ad68add
-         ldd   ld68,u
-         lbsr  ad68add
-         ldd   lb68,u
-         lbsr  ad68add
+         leax  lt68,u
+         lbsr  ad68l
+         leax  ld68,u
+         lbsr  ad68l
+         leax  lb68,u
+         lbsr  ad68l
          ldd   #$200
          lbsr  ad68add
          lda   ad68,u

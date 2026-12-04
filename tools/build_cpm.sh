@@ -18,6 +18,7 @@ sh "$ROOT/tools/mkcpm68.sh" "$OUT" > /dev/null
 echo n | "$A09" -I "$OS9DIR/nitros9-code/defs/" -I "$OUT/" -I "$ROOT/os9/cpm/" -I "$ROOT/os9/gfx/" -l "$OUT/cpm.lst" -o "$OUT/cpm" cpm/cpm.asm
 echo n | "$A09" -I "$OS9DIR/nitros9-code/defs/" -l "$OUT/xrun.lst" -o "$OUT/xrun" xrun.asm
 echo n | "$A09" -I "$OS9DIR/nitros9-code/defs/" -l "$OUT/cc68.lst" -o "$OUT/cc68" cc68/cc68.asm
+echo n | "$A09" -I "$OS9DIR/nitros9-code/defs/" -l "$OUT/pc68.lst" -o "$OUT/pc68" pc68/pc68.asm
 echo n | "$A09" -I "$OS9DIR/nitros9-code/defs/" -I "$ROOT/os9/cpm/" -I "$ROOT/os9/bdos/" -l "$OUT/bdos.lst" -o "$OUT/bdos" bdos/bdos.asm
 echo n | "$A09" -I "$OS9DIR/nitros9-code/defs/" -I "$ROOT/os9/bdos/" -l "$OUT/bdostest.lst" -o "$OUT/bdostest" ../tests/bdos/bdostest.asm
 # the work area of the bdos module (the size of the data area) must fit in BDOSSZ (bdos/bdos.d)
