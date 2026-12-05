@@ -1,5 +1,5 @@
 | SPDX-License-Identifier: MIT
-| misc68.s version 1.0 (2026-12-04) - the BDOS functions 63, 61, 62, 50, 59 and 47 of CP/M-68K (tools/mkcpm68.sh; run: cpm misc68r.68k)
+| misc68.s version 1.1 (2026-12-05) - the BDOS functions 63, 61, 62, 50, 59, 31, 27, 46 and 47 of CP/M-68K (tools/mkcpm68.sh; run: cpm misc68r.68k)
 | It prints one line for each test that passed, and a "FAIL ..." line (and ends) for the one that did not.  Expected output:
 |   63 ok / 61 ok (the handler: zero divide) / 62 ok / 50 ok: B / 59 ok (the child: ret68r.68k) / then the chain: Hello, CP/M-68K!
         .macro  PR msg
@@ -73,6 +73,37 @@ start:  | 63: the TPA limits
         jmp     (%a1)
 back:   move.l  savesp,%sp
         PR      ok59
+        | 31: the disk parameter block (D0.L = a pointer: DSM at +6 = 2047, DRM at +8 = 511)
+        moveq   #31,%d0
+        trap    #2
+        move.l  %d0,%a0
+        cmpi.w  #2047,6(%a0)
+        bne     fail31
+        cmpi.w  #511,8(%a0)
+        bne     fail31
+        PR      ok31
+        | 27: the allocation vector (a pointer above 64K; the first 8 blocks, the directory, are allocated)
+        moveq   #27,%d0
+        trap    #2
+        cmpi.l  #0x10000,%d0
+        bcs     fail27
+        move.l  %d0,%a0
+        cmpi.b  #0xFF,(%a0)
+        bne     fail27
+        PR      ok27
+        | 46: the free space: the number of free records, a long, at the start of the DMA buffer
+        move.l  #dmab,%d1
+        moveq   #26,%d0
+        trap    #2
+        clr.l   dmab
+        moveq   #0,%d1
+        moveq   #46,%d0
+        trap    #2
+        tst.w   %d0
+        bne     fail46
+        tst.l   dmab
+        beq     fail46
+        PR      ok46
         | 47: chain to hello68r
         move.l  #cmdbuf,%d1
         moveq   #26,%d0
@@ -87,6 +118,12 @@ fail63: PR      f63
 fail61: PR      f61
         bra.s   stop
 fail62: PR      f62
+        bra.s   stop
+fail31: PR      f31
+        bra.s   stop
+fail27: PR      f27
+        bra.s   stop
+fail46: PR      f46
         bra.s   stop
 fail59: PR      f59
 stop:   moveq   #0,%d0
@@ -104,6 +141,12 @@ f63:    .ascii  "FAIL 63\r\n$"
 f61:    .ascii  "FAIL 61\r\n$"
 f62:    .ascii  "FAIL 62\r\n$"
 f59:    .ascii  "FAIL 59\r\n$"
+f31:    .ascii  "FAIL 31\r\n$"
+f27:    .ascii  "FAIL 27\r\n$"
+f46:    .ascii  "FAIL 46\r\n$"
+ok31:   .ascii  "31 ok\r\n$"
+ok27:   .ascii  "27 ok\r\n$"
+ok46:   .ascii  "46 ok\r\n$"
 fail47: .ascii  "FAIL 47\r\n$"
         .align  2
 tpab:   .space  10
@@ -126,6 +169,7 @@ lpb:    .long   fcb
         .long   0
         .word   0
 savesp: .long   0
+dmab:   .space  8
 cmdbuf: .byte   8
         .ascii  "hello68r"
         .byte   0

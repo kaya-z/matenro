@@ -599,7 +599,7 @@ def os9_subsel(tmp):
 
 def os9_cpm68(tmp):
     """CP/M-68K on the MC68008 (the simulator needs the 68000 core Musashi: see the Makefile): programs with and without relocation, a file,
-    the BDOS functions of CP/M-68K (47 50 59 61 62 63, tests/cpm68/misc68.s), the message of an exception, the Z80 refusing a .68K program"""
+    the BDOS functions of CP/M-68K (27 31 46 47 50 59 61 62 63, tests/cpm68/misc68.s), the message of an exception, the Z80 refusing a .68K program"""
     if not os.path.isdir(OS9):
         return
     probe = run([SIM, '-sub', '68008', '-nt', '-maxcount', '1', '-rom', os.path.join(OS9, 'os9v2.rom')]).stdout.decode(errors='replace')
@@ -617,8 +617,8 @@ def os9_cpm68(tmp):
     out = out.replace('\r', '')
     check('CP/M-68K: a program at its text start and a relocatable one (hello68, hello68r), a file (cat68r)',
           out.count('Hello, CP/M-68K!') >= 3 and 'hello file' in out, out[-900:])
-    check('CP/M-68K: BDOS 63 61 62 50 59 47 (the TPA, a vector with a handler, supervisor, the BIOS, a program loaded and called, a chain)',
-          all(t in out for t in ('63 ok', '61: the handler', '61 ok', '62 ok', '50 ok', 'the child (RTS)', '59 ok')) and 'FAIL' not in out
+    check('CP/M-68K: BDOS 63 61 62 50 59 31 27 46 47 (the TPA, a vector with a handler, supervisor, the BIOS, a program loaded and called, the DPB, the allocation vector, the free space, a chain)',
+          all(t in out for t in ('63 ok', '61: the handler', '61 ok', '62 ok', '50 ok', 'the child (RTS)', '59 ok', '31 ok', '27 ok', '46 ok')) and 'FAIL' not in out
           and out.index('59 ok') < out.rindex('Hello, CP/M-68K!'), out[-900:])
     check('CP/M-68K: an exception gets the message of the BDOS', 'Exception 04 at user address 00000500. Aborted.' in out, out[-400:])
     out, d = os9_session(tmp, 'cpm68z', 'z80', {'hello68.68k': files['hello68.68k']}, ['send "cpm hello68.68k\\r"', 'expect "OS9:"'], timeout=100)

@@ -523,6 +523,8 @@ nib2     sta   ,x+
 
 * -d: the 11 characters of the FCB name
 dbgname  leax  iobuf+64,u
+         lda   fcb+F_DR,u
+         lbsr  puthex
          lda   #'<'
          sta   ,x+
          leay  fcb+1,u
@@ -915,6 +917,7 @@ dispatch clr   r_al,u
          clr   r_bl,u
          clr   r_bh,u
          clr   r_ah,u
+         clr   r_hi,u
          lda   func,u
          cmpa  #$80
          lbhs  bios
@@ -966,6 +969,8 @@ f_setio  lda   parl,u
 * 31 the disk parameter block of the drive: a disk of 4 MB (2K blocks, 512 directory entries), at FD00h of the Z80
 * (the Z80 programs read it: STAT).  HL = 0 for CP/M-86 and for the module bdos.
 f_dpb    lda   subty,u
+         cmpa  #3
+         beq   dpb68
          cmpa  #1
          bne   dpb9
          tst   islib,u
@@ -980,6 +985,28 @@ f_dpb    lda   subty,u
          stb   r_bl,u
          stb   r_al,u
 dpb9     rts
+* CP/M-68K: the DPB (16 bytes, big endian) at $F0900 of the guest, D0.L = its address
+dpb68    lda   #$0F
+         sta   lin,u
+         ldd   #$0900
+         std   lin+1,u
+         leax  dpbt68,pcr
+         ldy   #16
+         lbsr  wrsub
+         lda   #$0F
+         sta   r_hi,u
+         ldd   #$0900
+         sta   r_bh,u
+         stb   r_bl,u
+         stb   r_al,u
+         rts
+dpbt68   fcb   0,128                SPT (word)
+         fcb   4,15,1,0             BSH, BLM, EXM, (filler)
+         fcb   $07,$FF              DSM = 2047
+         fcb   $01,$FF              DRM = 511
+         fcb   $FF,$00              AL0, AL1
+         fcb   0,0                  CKS
+         fcb   0,0                  OFF
 dpbtab   fcb   128,0                SPT: records per track (little endian: the Z80 reads it)
          fcb   4,15,1                BSH, BLM, EXM: blocks of 2K
          fcb   $FF,$07               DSM = 2047: 2048 blocks = 4 MB
@@ -991,8 +1018,11 @@ dpbtab   fcb   128,0                SPT: records per track (little endian: the Z
 * 27 the allocation vector of the drive: one bit per block of 2K, the blocks of the directory and of the files (counted
 * from the sizes of the files in the directory of the drive, and put one behind the other from the start), at FD20h
 f_alloc  lda   subty,u
+         cmpa  #3
+         beq   fa00
          cmpa  #1
          lbne  fa_no
+fa00
          tst   islib,u
          lbne  fa_no
          clr   fcb+F_DR,u            the current drive
@@ -1098,13 +1128,28 @@ fa6a     orcc  #1
          decb
          bne   fa6a
          sta   ,x
-fa7      ldd   #$FD20
+fa7      lda   subty,u
+         cmpa  #3
+         bne   fa7z
+         lda   #$0F                  CP/M-68K: the vector at $F0920 of the guest
+         sta   lin,u
+         ldd   #$0920
+         std   lin+1,u
+         bra   fa7w
+fa7z     ldd   #$FD20
          lbsr  setlin16
-         leax  cbuf,u
+fa7w     leax  cbuf,u
          ldy   #256
          lbsr  wrsub
+         lda   subty,u
+         cmpa  #3
+         beq   fa7r
          ldd   #$FD20
-         sta   r_bh,u
+         bra   fa7x
+fa7r     lda   #$0F
+         sta   r_hi,u
+         ldd   #$0920
+fa7x     sta   r_bh,u
          stb   r_bl,u
          stb   r_al,u
 fa_no    rts
@@ -1555,6 +1600,8 @@ mn99     rts
 *   drive A: the current directory;  a mapped drive: its directory;  a drive that is not mapped: /-/ (nothing is there)
 *   user 1 ... 15: the subdirectory U1 ... U15
 calcpfx  lda   fcb+F_DR,u
+         beq   cx0
+         cmpa  #'?'                  STAT of CP/M-68K searches with the drive '?' (all drives): the current one
          beq   cx0
          deca
          anda  #$0F

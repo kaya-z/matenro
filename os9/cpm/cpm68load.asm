@@ -521,7 +521,8 @@ putrq68  ldd   rqlin+1,u
          lda   rqlin,u
          sta   lin,u
          clr   iobuf,u
-         clr   iobuf+1,u
+         lda   r_hi,u
+         sta   iobuf+1,u
          lda   r_bh,u
          ldb   r_bl,u
          bne   pq1
@@ -538,7 +539,9 @@ pq1      std   iobuf+2,u
 
 * ------------------------------------------------------------------ the functions of CP/M-68K
 * called from the dispatcher of the engine when the sub CPU is the MC68008 (A = the function)
-disp68   cmpa  #47
+disp68   cmpa  #46
+         lbeq  f68_free
+         cmpa  #47
          lbeq  f68_chain
          cmpa  #48
          lbeq  f68_flush
@@ -553,6 +556,32 @@ disp68   cmpa  #47
          cmpa  #63
          lbeq  f68_tpa
          lbra  dsp2o
+
+* 46 get disk free space: the number of free 128 byte records as a long (big endian) at the start of the DMA buffer.  D0 = 0.
+* It is computed like the allocation vector (27): 2048 blocks of 2K minus the blocks of the files.
+f68_free lbsr  f_alloc
+         ldd   #2048
+         subd  tmp16,u
+         lslb
+         rola
+         lslb
+         rola
+         lslb
+         rola
+         lslb
+         rola
+         std   iobuf+2,u
+         clr   iobuf,u
+         clr   iobuf+1,u
+         clr   r_hi,u
+         clr   r_bh,u
+         clr   r_bl,u
+         clr   r_al,u
+         lbsr  ptrdma
+         leax  iobuf,u
+         ldy   #4
+         lbsr  wrsub
+         rts
 
 * 48 flush buffers: nothing to do, success.  62 set supervisor state: the sub CPU is always in it: success
 f68_flush rts

@@ -53,6 +53,7 @@ wfail    rmb   1                 a write of the program failed (disk full): cpm 
 stdi      rmb   1                 our own copies of the standard paths (see start)
 stdo     rmb   1
 stde     rmb   1
+r_hi     rmb   1                 CP/M-68K: the high byte of a 24 bit result (D0.L bits 16-23; r_bh r_bl are bits 8-15 and 0-7)
 model    rmb   1                 CP/M-86: 0 = 8080 model, 1 = small model
 fcb      rmb   36
 pname    rmb   80
