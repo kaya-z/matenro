@@ -1,5 +1,5 @@
 | SPDX-License-Identifier: MIT
-| misc68.s version 1.1 (2026-12-05) - the BDOS functions 63, 61, 62, 50, 59, 31, 27, 46 and 47 of CP/M-68K (tools/mkcpm68.sh; run: cpm misc68r.68k)
+| misc68.s version 1.2 (2026-12-05) - the BDOS functions 63, 61, 62, 50, 59, 31, 27, 46 and 47 of CP/M-68K (tools/mkcpm68.sh; run: cpm misc68r.68k)
 | It prints one line for each test that passed, and a "FAIL ..." line (and ends) for the one that did not.  Expected output:
 |   63 ok / 61 ok (the handler: zero divide) / 62 ok / 50 ok: B / 59 ok (the child: ret68r.68k) / then the chain: Hello, CP/M-68K!
         .macro  PR msg
@@ -73,13 +73,18 @@ start:  | 63: the TPA limits
         jmp     (%a1)
 back:   move.l  savesp,%sp
         PR      ok59
-        | 31: the disk parameter block (D0.L = a pointer: DSM at +6 = 2047, DRM at +8 = 511)
+        | 31: the disk parameter block, copied to the buffer of D1.L (as the DRI STAT wants it) and at the address in D0.L (DSM at +6 = 2047, DRM at +8 = 511)
+        clr.l   dmab
+        clr.l   dmab+6
+        move.l  #dmab,%d1
         moveq   #31,%d0
         trap    #2
         move.l  %d0,%a0
         cmpi.w  #2047,6(%a0)
         bne     fail31
         cmpi.w  #511,8(%a0)
+        bne     fail31
+        cmpi.w  #2047,dmab+6
         bne     fail31
         PR      ok31
         | 27: the allocation vector (a pointer above 64K; the first 8 blocks, the directory, are allocated)
@@ -169,7 +174,7 @@ lpb:    .long   fcb
         .long   0
         .word   0
 savesp: .long   0
-dmab:   .space  8
+dmab:   .space  16
 cmdbuf: .byte   8
         .ascii  "hello68r"
         .byte   0

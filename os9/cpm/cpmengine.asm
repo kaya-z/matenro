@@ -987,8 +987,22 @@ f_dpb    lda   subty,u
          stb   r_bl,u
          stb   r_al,u
 dpb9     rts
-* CP/M-68K: the DPB (16 bytes, big endian) at $F0900 of the guest, D0.L = its address
-dpb68    lda   #$0F
+* CP/M-68K: the DPB (16 bytes, big endian) is copied to the buffer of D1.L (the DRI STAT passes one and reads the DPB from it; a
+* D1 that is not an address of the TPA is a program that wants the address: nothing is copied) and is kept at $F0900 of the
+* guest, D0.L = its address
+dpb68    lbsr  ptrparm
+         lda   lin,u
+         cmpa  #$0F
+         bhs   dpb68a
+         tsta
+         bne   dpb68c
+         ldd   lin+1,u
+         cmpd  #$0500
+         blo   dpb68a
+dpb68c   leax  dpbt68,pcr
+         ldy   #16
+         lbsr  wrsub
+dpb68a   lda   #$0F
          sta   lin,u
          ldd   #$0900
          std   lin+1,u
