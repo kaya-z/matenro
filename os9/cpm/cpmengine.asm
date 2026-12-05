@@ -1931,7 +1931,8 @@ fo0      lbsr  haswild
          bcc   fo0w
          lbsr  wildfind               a wildcard: the first file that matches
          lbcs  fo_err
-fo0w     lbsr  mkname
+fo0w     lbsr  rnclose                a text file of this name still open (ASM opens its source again for pass 2, never closes it): close it, RBF would refuse a second open
+         lbsr  mkname
          lbsr  shfind                 the name is open already: take its path
          bcs   fo0n
          lda   ,x
