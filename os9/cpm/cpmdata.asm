@@ -54,6 +54,15 @@ stdi      rmb   1                 our own copies of the standard paths (see star
 stdo     rmb   1
 stde     rmb   1
 r_hi     rmb   1                 CP/M-68K: the high byte of a 24 bit result (D0.L bits 16-23; r_bh r_bl are bits 8-15 and 0-7)
+srchex   rmb   1                 the extent byte of the FCB of the search ('?': every extent of a file)
+sx_on    rmb   1                 more extents of the file of the last search are to come
+sx_e     rmb   1                 the next extent to give
+sx_n     rmb   1                 the number of extents of the file
+nextblk  rmb   2                 the next free block of the directory listing (8: after the directory)
+sx_recs  rmb   2                 the file size in records of 128 bytes (at most 32640)
+sx_blks  rmb   2                 the blocks of 2K of the file
+sx_base  rmb   2                 its first block
+sx_name  rmb   11                its name
 model    rmb   1                 CP/M-86: 0 = 8080 model, 1 = small model
 fcb      rmb   36
 pname    rmb   80

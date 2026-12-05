@@ -525,6 +525,8 @@ nib2     sta   ,x+
 dbgname  leax  iobuf+64,u
          lda   fcb+F_DR,u
          lbsr  puthex
+         lda   fcb+F_EX,u
+         lbsr  puthex
          lda   #'<'
          sta   ,x+
          leay  fcb+1,u
@@ -1001,14 +1003,14 @@ dpb68    lda   #$0F
          stb   r_al,u
          rts
 dpbt68   fcb   0,128                SPT (word)
-         fcb   4,15,1,0             BSH, BLM, EXM, (filler)
+         fcb   4,15,0,0             BSH, BLM, EXM (0: 16 bit block numbers, 16K per entry), (filler)
          fcb   $07,$FF              DSM = 2047
          fcb   $01,$FF              DRM = 511
          fcb   $FF,$00              AL0, AL1
          fcb   0,0                  CKS
          fcb   0,0                  OFF
 dpbtab   fcb   128,0                SPT: records per track (little endian: the Z80 reads it)
-         fcb   4,15,1                BSH, BLM, EXM: blocks of 2K
+         fcb   4,15,0                BSH, BLM, EXM: blocks of 2K, 16 bit block numbers (DSM > 255): 16K = one entry
          fcb   $FF,$07               DSM = 2047: 2048 blocks = 4 MB
          fcb   $FF,$01               DRM = 511: 512 directory entries
          fcb   $FF,$00               AL0, AL1: the first 8 blocks are the directory
@@ -2387,6 +2389,11 @@ fz1      sta   fcb+F_R0,u
 f_sfirst lbsr  getfcb
          lda   fcb+F_DR,u
          sta   srchdr,u               the drive of the search (BDOS 18 uses it)
+         lda   fcb+F_EX,u
+         sta   srchex,u               '?': every extent of a file, else only that one
+         clr   sx_on,u
+         ldd   #8                     the blocks of the files follow the 8 of the directory (the allocation vector, BDOS 27)
+         std   nextblk,u
          leax  fcb+F_NAME,u
          leay  srchpat,u
          ldb   #11
@@ -2410,6 +2417,8 @@ f_snext  lda   srchdir,u              (BDOS 18 has no valid FCB: STAT passes 0; 
          lbeq  fo_err
          lda   srchdr,u
          sta   fcb+F_DR,u
+         tst   sx_on,u                the next extent of the file of the last call
+         lbne  sx_emit
 sn1      lda   srchdir,u
          leax  dirent,u
          ldy   #32
@@ -2423,25 +2432,15 @@ sn1      lda   srchdir,u
          bcs   sn1
          lbsr  matchpat
          bcs   sn1
-* a match: build the CP/M directory entry (32 bytes) in sect, rc from the file size
-         leax  sect,u
-         ldb   #32
-         lda   #$E5
-sn2      sta   ,x+
-         decb
-         bne   sn2
-         clr   sect,u
+* a match: the name and the size of the file; the entries of its extents (32 bytes each, in sect: rc and the numbers of
+* the blocks of 2K from the size and from nextblk) are made by sx_emit
          leax  iobuf,u
-         leay  sect+1,u
+         leay  sx_name,u
          ldb   #11
 sn3      lda   ,x+
          sta   ,y+
          decb
          bne   sn3
-         clr   sect+12,u
-         clr   sect+13,u
-         clr   sect+14,u
-         clr   sect+15,u
          lbsr  calcpfx
          lbsr  addpfx
          lda   #READ.
@@ -2450,7 +2449,10 @@ sn3      lda   ,x+
          bcc   sn4o
          cmpb  #E$FNA                 a directory (U1, a mapped drive, ...) is not a CP/M file: it is not listed
          lbeq  sn1
-         bra   sn5
+         ldd   #0                     (cannot be opened: size 0)
+         std   posu,u
+         std   posx,u
+         bra   sn4s
 sn4o     sta   tmp8b,u
          ldb   #SS.Size
          pshs  u
@@ -2469,35 +2471,134 @@ sn4o     sta   tmp8b,u
          lda   iobuf+100,u
          bita  #$12                  the write permission of the owner or of the public
          bne   sn4r
-         lda   sect+9,u
+         lda   sx_name+8,u
          ora   #$80
-         sta   sect+9,u
+         sta   sx_name+8,u
 sn4r     lda   tmp8b,u
          os9   I$Close
-         ldd   posu,u
+* records = (size + 127) / 128 (at most 32640: 4 MB), blocks = (records + 15) / 16, extents = (records + 127) / 128 (at least 1)
+sn4s     ldd   posu,u
          addd  #127
-         bcc   sn4
+         std   posu,u
+         bcc   sn4t
          ldx   posx,u
          leax  1,x
          stx   posx,u
-sn4      lslb
-         rola
-         ldb   posx+1,u
-         rolb
-         tsta                         record count of the first extent: at most 128
-         bne   sn4a
+sn4t     ldd   posx,u
+         cmpd  #$80
+         bhs   sn4w                   over 8 MB
+         ldd   posu,u
+         ldy   #7
+sn4u     lsra
+         rorb
+         leay  -1,y
+         bne   sn4u
+         std   tmp16,u                posu / 128
+         lda   posx+1,u
+         lsla
+         clrb
+         addd  tmp16,u                + posx * 512
+         cmpd  #32640
+         bls   sn4x
+sn4w     ldd   #32640
+sn4x     std   sx_recs,u
+         addd  #15
+         lsra
+         rorb
+         lsra
+         rorb
+         lsra
+         rorb
+         lsra
+         rorb
+         std   sx_blks,u
+         ldd   sx_recs,u
+         addd  #127
+         ldy   #7
+sn4y     lsra
+         rorb
+         leay  -1,y
+         bne   sn4y
          tstb
-         bne   sn4a
-         lda   #0
-         bra   sn4b
-sn4a     cmpb  #0
-         bne   sn4c
-         cmpa  #128
-         bhi   sn4c
-         bra   sn4b
-sn4c     lda   #128
-sn4b     sta   sect+15,u
-sn5      lbsr  ptrdma
+         bne   sn4z
+         ldb   #1
+sn4z     stb   sx_n,u
+         ldd   nextblk,u
+         std   sx_base,u
+         addd  sx_blks,u
+         std   nextblk,u
+         clr   sx_e,u
+         lda   srchex,u
+         cmpa  #'?'
+         beq   sx_emit
+         anda  #$1F                   one extent only: the one of the FCB
+         sta   sx_e,u
+         cmpa  sx_n,u
+         lbhs  sn1                    the file is not so long
+sx_emit  leax  sect,u
+         ldb   #32
+xe0      clr   ,x+
+         decb
+         bne   xe0
+         leax  sx_name,u
+         leay  sect+1,u
+         ldb   #11
+xe1      lda   ,x+
+         sta   ,y+
+         decb
+         bne   xe1
+         lda   sx_e,u
+         anda  #$1F
+         sta   sect+12,u              EX
+         lda   sx_e,u
+         lsra
+         lsra
+         lsra
+         lsra
+         lsra
+         sta   sect+14,u              S2
+         lda   sx_e,u                 rc = the records of this extent: at most 128
+         ldb   #128
+         mul
+         std   tmp16,u
+         ldd   sx_recs,u
+         subd  tmp16,u
+         bhs   xe2
+         ldd   #0
+xe2      cmpd  #128
+         bls   xe3
+         ldd   #128
+xe3      stb   sect+15,u
+         lda   sx_e,u                 the numbers of the blocks: 8 of 16 bits, little endian
+         ldb   #8
+         mul
+         std   tmp16,u
+         leay  sect+16,u
+         lda   #8
+         sta   tmp8,u
+xe4      ldd   tmp16,u
+         cmpd  sx_blks,u
+         bhs   xe5
+         addd  sx_base,u
+         stb   ,y+
+         sta   ,y+
+         ldd   tmp16,u
+         addd  #1
+         std   tmp16,u
+         dec   tmp8,u
+         bne   xe4
+xe5      clr   sx_on,u
+         lda   srchex,u
+         cmpa  #'?'
+         bne   xe6
+         lda   sx_e,u
+         inca
+         sta   sx_e,u
+         cmpa  sx_n,u
+         bhs   xe6
+         lda   #1
+         sta   sx_on,u
+xe6      lbsr  ptrdma
          leax  sect,u
          ldy   #32
          lbsr  wrsub
