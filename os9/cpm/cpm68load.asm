@@ -1,26 +1,27 @@
 * SPDX-License-Identifier: MIT
-* cpm68load.asm version 1.3 (2026-12-04)
+* cpm68load.asm version 1.4 (2026-12-05)
 *
 * CP/M-68K on the MC68008 sub CPU: the loader of a .68k file, the request / reply of the BDOS calls
 * and the BDOS functions that are only in CP/M-68K (47 50 59 61 62 63).
 * (Part of cpm.asm.  The guest side is os9/cpm68/m68kshim.s: the vectors, TRAP #2, the request
-* block at $800, the launch block at $820.)
+* block at $F0800, the launch block at $F0820.)
 *
-* The memory map of the guest: $0000 vectors, $0400 TRAP #2 code and the stubs of the exceptions,
-* $0800 request block, $0820 launch block, $1000 base page, the program at its text start ($1100
-* or higher), the stack top at $F0000.  The BDOS engine of cpm.asm (the FCB, the files, the
+* The memory map of the guest (the standard of CP/M-68K): $0000 vectors, $0400 base page, the
+* program at its text start ($0500 or higher), the stack top at $F0000; above it the code of
+* TRAP #2 and of the exception stubs ($F0000), the request block $F0800, the launch block $F0820.  The BDOS engine of cpm.asm (the FCB, the files, the
 * console) serves the calls.  The guest pointers are 20 bit addresses: the parameter of the call
 * is cut into rds (bits 19-16, in the top nibble) and parh:parl, so that rds * 16 + parh:parl is
 * the address, as the engine of the 8088 wants it.  The base page has the offsets of the base
 * page of CP/M-68K (FCB 1 at $5C, FCB 2 at $6C, the command tail at $80), so `tailfcb` is used
-* with the segment $0100.
+* with the segment $0040.
 *
 * Header of the .68k file (28 bytes, big endian): $601A, text size, data size, bss size, symbol
 * size, 0, text start, relocation flag.  After the data: the symbol table, the relocation words.
 
-RQA68     equ   $0800
+RQA68     equ   $0800                 the low 16 bits (the bits 19-16 are $0F: the code is at $F0000)
 LBA68     equ   $0820
-BPA68     equ   $1000
+HI68      equ   $0F
+BPA68     equ   $0400
 
 * ------------------------------------------------------------------ the first program
 load68   lbsr  rdhdr68
@@ -31,10 +32,10 @@ load68   lbsr  rdhdr68
          std   ts68+1,u
          ldd   rf68,u
          bne   l68f                  absolute: loaded at its text start
-         clr   ts68,u                relocatable: loaded at $1100 (behind the base page)
+         clr   ts68,u                relocatable: loaded at $0500 (behind the base page)
          ldd   #BPA68+$100
          std   ts68+1,u
-l68f     clr   tpal68,u              the TPA: $1000 - $EF000
+l68f     clr   tpal68,u              the TPA: $0400 - $EF000
          ldd   #BPA68
          std   tpal68+1,u
          lda   #$0E                  ($0EF000)
@@ -55,15 +56,22 @@ l68f     clr   tpal68,u              the TPA: $1000 - $EF000
 * the guest side at 0
          ldd   #0
          lbsr  setlin16
-         leax  shim68,pcr
+         leax  shim68,pcr            the vectors
          ldy   #shim68e-shim68
+         lbsr  wrsub
+         lda   #$0F                  the code of the shim above the stack: $F0000
+         sta   lin,u
+         ldd   #$0000
+         std   lin+1,u
+         leax  shim68c,pcr
+         ldy   #shim68ce-shim68c
          lbsr  wrsub
          lbsr  ldprog
          lbcs  nofile
          lda   path,u
          os9   I$Close
-* the command tail and the two FCBs: the base page is the segment $0100, the DMA address $80 of it
-         ldd   #$0100
+* the command tail and the two FCBs: the base page is the segment $0040, the DMA address $80 of it
+         ldd   #$0040
          std   dseg,u
          ldd   #$0080
          std   doff,u
@@ -76,15 +84,19 @@ l68f     clr   tpal68,u              the TPA: $1000 - $EF000
          std   iobuf+2,u
          lda   #$0F
          sta   iobuf+5,u             stack top $000F0000
-         lda   #$10
-         sta   iobuf+10,u            base page $00001000
+         lda   #$04
+         sta   iobuf+10,u            base page $00000400
          ldd   #LBA68
          lbsr  setlin16
+         lda   #HI68
+         sta   lin,u
          leax  iobuf,u
          ldy   #12
          lbsr  wrsub
          ldd   #RQA68
          lbsr  setrq
+         lda   #HI68
+         sta   rqlin,u
          lbsr  clrflag
          lda   >XSTAT                a doorbell left by the previous program would look like a request
          sta   >XSTAT

@@ -620,7 +620,7 @@ def os9_cpm68(tmp):
     check('CP/M-68K: BDOS 63 61 62 50 59 47 (the TPA, a vector with a handler, supervisor, the BIOS, a program loaded and called, a chain)',
           all(t in out for t in ('63 ok', '61: the handler', '61 ok', '62 ok', '50 ok', 'the child (RTS)', '59 ok')) and 'FAIL' not in out
           and out.index('59 ok') < out.rindex('Hello, CP/M-68K!'), out[-900:])
-    check('CP/M-68K: an exception gets the message of the BDOS', 'Exception 04 at user address 00001100. Aborted.' in out, out[-400:])
+    check('CP/M-68K: an exception gets the message of the BDOS', 'Exception 04 at user address 00000500. Aborted.' in out, out[-400:])
     out, d = os9_session(tmp, 'cpm68z', 'z80', {'hello68.68k': files['hello68.68k']}, ['send "cpm hello68.68k\\r"', 'expect "OS9:"'], timeout=100)
     check('CP/M-68K: the Z80 says (subsel 68008) to a .68K program', 'the sub CPU is the Z80 (subsel 68008)' in out, out[-300:])
 

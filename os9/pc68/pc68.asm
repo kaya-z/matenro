@@ -1,5 +1,5 @@
 * SPDX-License-Identifier: MIT
-* pc68.asm version 1.0 (2026-12-05)
+* pc68.asm version 1.1 (2026-12-05)
 ********************************************************************
 * pc68 - compile a Pascal program to a CP/M-68K program with Pascal/MT+ 3.3 of Digital Research
 *
@@ -11,7 +11,7 @@
 * `cpm` (the sub CPU must be the MC68008: subsel 68008):
 * mt68 name            the compiler: the root and, by BDOS 47 (chain), its overlay
 * MT68.000; makes name.o
-*   lo68 -r -o name.68k name.o paslib.l68 fpreals.l68 fullheap.o       the linker of CP/M-68K
+*   lo68 -r -o name.68k name.o fullheap.o fpreals.l68 paslib.l68       the linker of CP/M-68K
 * After a step the file it makes must be there, else pc68 stops and says which step failed.
 *
 * Credits: the steps are those of the release notes of Pascal/MT+ for CP/M-68K (the link
@@ -64,7 +64,7 @@ t1       fcc   "mt68.68k @"
          fcb   0
 o1       fcc   "@.o"
          fcb   0
-t2       fcc   "lo68.rel -r -o @.68k @.o paslib.l68 fpreals.l68 fullheap.o"
+t2       fcc   "lo68.rel -r -o @.68k @.o fullheap.o fpreals.l68 paslib.l68"
          fcb   0
 o2       fcc   "@.68k"
          fcb   0

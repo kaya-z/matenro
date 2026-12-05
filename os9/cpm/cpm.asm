@@ -56,6 +56,7 @@ name     fcs   /cpm/
 
          use   shims.inc
          use   shim68.inc
+         use   shim68c.inc
 
 msgusage fcc   "usage: cpm [-b -d -k -p=dir -m=B:dir] file [arguments]"
          fcb   C$CR

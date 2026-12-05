@@ -14,7 +14,7 @@ start:  | 63: the TPA limits
         move.l  %a0,%d1
         moveq   #63,%d0
         trap    #2
-        cmpi.l  #0x1000,2(%a0)
+        cmpi.l  #0x400,2(%a0)
         bne     fail63
         cmpi.l  #0xEF000,6(%a0)
         bne     fail63
@@ -26,7 +26,7 @@ start:  | 63: the TPA limits
         trap    #2
         tst.w   %d0
         bne     fail61
-        cmpi.l  #0x498,6(%a0)
+        cmpi.l  #0xF0118,6(%a0)
         bne     fail61
         moveq   #0,%d1
         divu    %d1,%d0                 | the handler runs, RTR comes back here
