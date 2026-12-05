@@ -607,16 +607,16 @@ def os9_cpm68(tmp):
         print('skip CP/M-68K (the simulator has no 68000: git clone https://github.com/kstenerud/Musashi into private/musashi_dl/src, make)')
         return
     files = {}
-    for n in ('hello68.68k', 'hello68r.68k', 'cat68r.68k', 'ret68r.68k', 'misc68r.68k', 'ill68r.68k'):
+    for n in ('hello68.68k', 'hello68r.68k', 'cat68r.68k', 'ret68r.68k', 'misc68r.68k', 'ill68r.68k', 'neg68h.68k'):
         files[n] = open(os.path.join(tmp, 'cpmbuild', n), 'rb').read()
     files['note'] = b'hello file\r\x1a'
     sc = []
-    for c in ('cpm hello68.68k', 'cpm hello68r.68k', 'cpm cat68r.68k note', 'cpm misc68r.68k', 'cpm ill68r.68k'):
+    for c in ('cpm hello68.68k', 'cpm hello68r.68k', 'cpm neg68h.68k', 'cpm cat68r.68k note', 'cpm misc68r.68k', 'cpm ill68r.68k'):
         sc += ['send "%s\\r"' % c, 'expect "OS9:"']
     out, d = os9_session(tmp, 'cpm68', '68008', files, sc, timeout=200)
     out = out.replace('\r', '')
-    check('CP/M-68K: a program at its text start and a relocatable one (hello68, hello68r), a file (cat68r)',
-          out.count('Hello, CP/M-68K!') >= 3 and 'hello file' in out, out[-900:])
+    check('CP/M-68K: a program at its text start and relocatable ones (hello68, hello68r, neg68h linked above its load address: a negative bias, pointers below 1 MB), a file (cat68r)',
+          out.count('Hello, CP/M-68K!') >= 3 and 'hello file' in out and 'neg ok' in out, out[-900:])
     check('CP/M-68K: BDOS 63 61 62 50 59 31 27 46 47 (the TPA, a vector with a handler, supervisor, the BIOS, a program loaded and called, the DPB, the allocation vector, the free space, a chain)',
           all(t in out for t in ('63 ok', '61: the handler', '61 ok', '62 ok', '50 ok', 'the child (RTS)', '59 ok', '31 ok', '27 ok', '46 ok')) and 'FAIL' not in out
           and out.index('59 ok') < out.rindex('Hello, CP/M-68K!'), out[-900:])

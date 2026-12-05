@@ -22,3 +22,6 @@ for n in hello68 cat68 ret68 misc68 ill68; do
   sh "$ROOT/tools/asm68k.sh" "$ROOT/tests/cpm68/$n.s" "$OUT/${n}_1.bin" 0x10000
   python3 "$ROOT/tools/mk68kr.py" "$OUT/${n}_0.bin" "$OUT/${n}_1.bin" "$OUT/${n}r.68k"
 done
+sh "$ROOT/tools/asm68k.sh" "$ROOT/tests/cpm68/neg68.s" "$OUT/neg68_0.bin" 0
+sh "$ROOT/tools/asm68k.sh" "$ROOT/tests/cpm68/neg68.s" "$OUT/neg68_1.bin" 0x10000
+python3 "$ROOT/tools/mk68kr.py" "$OUT/neg68_0.bin" "$OUT/neg68_1.bin" "$OUT/neg68h.68k" hi

@@ -426,8 +426,12 @@ patchl   bsr   setlinl
          lda   rb68+1,u
          adca  bias68,u
          sta   rb68+1,u
+         ldb   bias68,u              the bias is 24 bits, negative when the program is linked above where it is loaded (STAT
+         sex                         at $1000, loaded at $500): the 4th byte gets the sign extension, not just the carry
+         tfr   a,b
          lda   rb68,u
-         adca  #0
+         stb   tmp8,u
+         adca  tmp8,u
          sta   rb68,u
          bsr   setlinl
          leax  rb68,u
