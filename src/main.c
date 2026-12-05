@@ -35,7 +35,7 @@ static void usage(const char *prog)
 "  -2                 Level 2 machine (CoCo style MMU, 2MB)  [default]\n"
 "  -L1                Level 1 machine (flat 64KB, no sub CPU)\n"
 "  -sub name          plug in a sub CPU: z80 or 8088 (shares the RAM with the 6809)\n"
-"  -subclock hz       sub CPU clock (default: the maximum of the part, 8 MHz)\n"
+"  -subclock hz       sub CPU clock (default: the maximum of the part, 8 MHz; the 8088 of -board 20k with -hw: 7.714 MHz)\n"
 "  -xbase blk         first physical 8KB block of the sub CPU memory (default 0x80 = 1MB)\n"
 "  -hw / -nohw        time of the board (default): wait states for the PSRAM, E clock 1.875 MHz; -nohw: the ideal machine,\n"
 "                     6809 at -clock (default 2 MHz) without waits, one instruction per Z80 step (docs/DESIGN.md, chapter 17)\n"

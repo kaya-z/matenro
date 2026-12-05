@@ -173,7 +173,7 @@ xlink_t *xlink_create(machine_t *m, const char *name, uint32_t hz)
     x->ops = ops;
     x->m = m;
     x->hz_opt = hz;
-    x->hz = hz ? hz : ops->max_hz;
+    x->hz = hz ? hz : (m->hw_waits && ops->id == 2) ? machine_board_8088_hz(ops->max_hz) : ops->max_hz;
     x->period_ps = 1000000000000ull / x->hz;
     x->quantum = 16;
     x->watch_lo = 0; x->watch_hi = -1;
@@ -210,7 +210,7 @@ void xlink_select(xlink_t *x, int id)
     x->ops->destroy(x->cpu);
     x->ops = ops;
     x->cpu = cpu;
-    x->hz = x->hz_opt ? x->hz_opt : ops->max_hz;
+    x->hz = x->hz_opt ? x->hz_opt : (x->m->hw_waits && ops->id == 2) ? machine_board_8088_hz(ops->max_hz) : ops->max_hz;
     x->period_ps = 1000000000000ull / x->hz;
     for (int i = 0; i < XL_BLOCKS; i++) x->map[i] = (uint8_t)(0x80 + i);
     x->svec = 0xff;

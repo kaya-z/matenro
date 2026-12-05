@@ -317,6 +317,8 @@ int machine_set_board(const char *name)
     return -1;
 }
 uint32_t machine_board_e_hz(void) { return hwb->e_hz; }
+/* the 8088 clock of the board: the 20K divides 54 MHz by 7 (7.714 MHz, as the 68008); the 9K runs the part at its maximum */
+uint32_t machine_board_8088_hz(uint32_t part_hz) { return !strncmp(hwb->name, "20k", 3) ? 7714285 : part_hz; }
 #define HW_CLK_PS   (hwb->clk_ps)
 #define HW_RD_CLK   (hwb->rd)
 #define HW_WR_CLK   (hwb->wr)
