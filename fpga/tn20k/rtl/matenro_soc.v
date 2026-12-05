@@ -68,6 +68,7 @@ module matenro_soc #(
     parameter [21:0] MT_LAST = 22'h1fffff,          // the last byte to test (2 MB)
     parameter SHR_BLK    = 8'hff,                   // the physical block (8 KB, bits 20:13) that is served from the BSRAM
     parameter CZ_DIV     = 9,                       // Z80 clock = CLK_HZ / CZ_DIV (7.5 MHz)
+    parameter C88_LOCK   = 0,                       // 1: the 8088 timing follows the CLK pin (fpga/vendor/mcl86/biu_min_ck.v), 0: MCL86 as it is
     parameter C88_DIV    = 14,                      // `define SUB8088 / SUBBOTH: the 8088 clock = CLK_HZ / C88_DIV (4.82 MHz)
     parameter SUB_DEF8   = 1'b1                     // `define SUBBOTH: the sub CPU after the reset: 1 = 8088, 0 = Z80
 ) (
@@ -1046,7 +1047,7 @@ module matenro_soc #(
     m68008_sub #(.CLK_KHZ(CLK_HZ / 1000)) sube (                // SUBS=z80_68k: the MC68008 (ao68000) in place of the 8088 (SUBSEL 3)
 `endif
 `else
-    i8088_sub #(.CLKDIV(C88_DIV), .CLK_KHZ(CLK_HZ / 1000)) sube (
+    i8088_sub #(.CKLOCK(C88_LOCK), .CLKDIV(C88_DIV), .CLK_KHZ(CLK_HZ / 1000)) sube (
 `endif
         .clk(clk), .rst(rst || !sel8),
         .m_addr(xl_a), .m_re(xl_re && sel8), .m_we(xl_we && sel8), .m_wdata(cpu_d_out), .m_rdata(e_rdata), .m_wait(e_wait), .m_win(e_win), .sub_on(e_on),
@@ -1076,7 +1077,7 @@ module matenro_soc #(
     assign dbg_z80   = sel8 ? e_dbg   : z_dbg;
 `elsif SUB8088
     // the 8088 (MCL86) instead of the Z80: the Tang Nano 20K machine (fpga/tn20k)
-    i8088_sub #(.CLKDIV(C88_DIV), .CLK_KHZ(CLK_HZ / 1000)) sub (
+    i8088_sub #(.CKLOCK(C88_LOCK), .CLKDIV(C88_DIV), .CLK_KHZ(CLK_HZ / 1000)) sub (
         .clk(clk), .rst(rst),
         .m_addr(xl_a), .m_re(xl_re), .m_we(xl_we), .m_wdata(cpu_d_out), .m_rdata(xl_rdata), .m_wait(xl_wait), .m_win(xl_win), .sub_on(xl_on),
         .irq_o(xl_irq), .firq_o(xl_firq),

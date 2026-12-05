@@ -30,9 +30,10 @@ esac
 case ${CLKMHZ:-54} in
 67.5) CLK_HZ=67500000; PH=9; D88=14; DZ=9; IDIV=1; FBDIV=4;  ODIV=8;  MUL=5;  DIV=2 ;;
 60)   CLK_HZ=60000000; PH=8; D88=12; DZ=8; IDIV=8; FBDIV=19; ODIV=16; MUL=20; DIV=9 ;;
-54)   CLK_HZ=54000000; PH=7; D88=11; DZ=7; IDIV=0; FBDIV=1;  ODIV=16; MUL=2;  DIV=1 ;;
+54)   CLK_HZ=54000000; PH=7; D88=7;  DZ=7; IDIV=0; FBDIV=1;  ODIV=16; MUL=2;  DIV=1 ;;
 *) echo "CLKMHZ is 67.5, 60 or 54"; exit 1 ;;
 esac
+D88=${D88X:-$D88}                      # D88X=7: the 8088 clock = CLK_HZ / 7 (54 MHz: 7.714 MHz) in place of the default divider
 B=$HERE/build/$ROM${TAG}
 mkdir -p "$B"
 A09=${A09:-$SIM09/../../tools/a09}
@@ -72,6 +73,7 @@ cat > "$B/tn20k_cfg.vh" <<EOT
 \`define CLK_HZ $CLK_HZ
 \`define PH_DIV $PH
 \`define C88_DIV $D88
+\`define C88_LOCK ${C88LOCK:-1}
 \`define CZ_DIV $DZ
 \`define PLL_IDIV $IDIV
 \`define PLL_FBDIV $FBDIV
@@ -141,7 +143,7 @@ add_file -type verilog $TV80/tv80_mcode.v
 add_file -type verilog $TV80/tv80_alu.v
 add_file -type verilog $TV80/tv80_reg.v
 add_file -type verilog $HERE/rtl/xlink.v
-$( if [ "${SUBS:-both}" = z80_68k ] && [ "$CORE68" = fx68k ]; then echo "add_file -type verilog $FX/fx68k.sv"; echo "add_file -type verilog $FX/fx68kAlu_nl.sv"; echo "add_file -type verilog $FX/uaddrPla.sv"; elif [ "${SUBS:-both}" = z80_68k ]; then echo "add_file -type verilog $B/ao68000_gowin.v"; else echo "add_file -type verilog $HERE/../rtl/eu4kx32.v"; echo "add_file -type verilog $HERE/../vendor/mcl86/eu.v"; echo "add_file -type verilog $HERE/../vendor/mcl86/biu_min.v"; fi )
+$( if [ "${SUBS:-both}" = z80_68k ] && [ "$CORE68" = fx68k ]; then echo "add_file -type verilog $FX/fx68k.sv"; echo "add_file -type verilog $FX/fx68kAlu_nl.sv"; echo "add_file -type verilog $FX/uaddrPla.sv"; elif [ "${SUBS:-both}" = z80_68k ]; then echo "add_file -type verilog $B/ao68000_gowin.v"; else echo "add_file -type verilog $HERE/../rtl/eu4kx32.v"; echo "add_file -type verilog $HERE/../vendor/mcl86/eu.v"; echo "add_file -type verilog $HERE/../vendor/mcl86/biu_min.v"; echo "add_file -type verilog $HERE/../vendor/mcl86/biu_min_ck.v"; fi )
 add_file -type verilog $SIM09/rtl/acia_uart.v
 add_file -type verilog $SIM09/rtl/timer_rtc.v
 add_file -type verilog $SIM09/rtl/sd_disk.v

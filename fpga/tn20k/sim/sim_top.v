@@ -4,6 +4,7 @@
 // (on the board: the PLL output 180 degrees off).
 module sim_top #(
     parameter PH_DIV = 9,
+    parameter C88_LOCK = 0,
     parameter C88_DIV = 14,
     parameter CZ_DIV = 9,
     parameter CLK_HZ = 67_500_000,
@@ -18,6 +19,8 @@ module sim_top #(
     input  wire        resetn,
     input  wire        rxd,
     output wire        txd,
+    input  wire        rxd1,                        // the second UART of the sim09 test bench (the 20K has none): not used
+    output wire        txd1,
     output wire        sd_clk,
     output wire        sd_mosi,
     input  wire        sd_miso,
@@ -95,7 +98,28 @@ module sim_top #(
     assign      term_busy = 1'b0, x1_req = 1'b0, x1_addr = 22'd0, x2_req = 1'b0, x2_addr = 22'd0;
 `endif
 
-    matenro_soc #(.CLK_HZ(CLK_HZ), .C88_DIV(C88_DIV), .CZ_DIV(CZ_DIV), .PH_DIV(PH_DIV), .ROM_BASE(ROM_BASE), .ROM_AW(ROM_AW), .ROM_FILE(ROM_FILE), .FREERUN(FREERUN), .MEMTEST(MEMTEST), .MT_LAST(MT_LAST)) soc (
+    assign txd1 = 1'b1;
+
+`ifdef MON88
+    // the bus of the 8088 (soc.sub): how long the memory takes per cycle (printed at the end of the run; make soc EXTRA_V=-DMON88)
+    integer m_req = 0, m_busy = 0, m_wait = 0, m_ioc = 0, m_lat_max = 0, m_lat = 0, m_started = 0;
+    always @(posedge clk) begin
+        if (soc.sub.rd_start | soc.sub.wr_start) begin
+            m_started <= m_started + 1; if (soc.sub.io_lat) m_ioc <= m_ioc + 1;
+        end
+        if (soc.sub.mem_req) begin
+            m_busy <= m_busy + 1; m_lat <= m_lat + 1;
+            if (soc.sub.mem_ack) begin m_req <= m_req + 1; if (m_lat > m_lat_max) m_lat_max <= m_lat; m_lat <= 0; end
+        end
+        if (soc.sub.act & ~soc.sub.data_ok) m_wait <= m_wait + 1;
+    end
+    integer m_t = 0;
+    always @(posedge clk) begin m_t <= m_t + 1; if (m_t[23:0] == 24'hFFFFFF)
+      $display("MON88: bus cycles %0d (io %0d), memory requests %0d, clocks with mem_req %0d (%0d per request, max %0d), clocks with READY low %0d",
+                   m_started, m_ioc, m_req, m_busy, m_req ? m_busy / m_req : 0, m_lat_max, m_wait); end
+`endif
+
+    matenro_soc #(.CLK_HZ(CLK_HZ), .C88_LOCK(C88_LOCK), .C88_DIV(C88_DIV), .CZ_DIV(CZ_DIV), .PH_DIV(PH_DIV), .ROM_BASE(ROM_BASE), .ROM_AW(ROM_AW), .ROM_FILE(ROM_FILE), .FREERUN(FREERUN), .MEMTEST(MEMTEST), .MT_LAST(MT_LAST)) soc (
         .clk(clk), .resetn(resetn), .hdmi_hpd(1'b1), .rxd(rxd), .txd(txd),
         .sd_clk(sd_clk), .sd_mosi(sd_mosi), .sd_miso(sd_miso), .sd_cs(sd_cs),
         .ps_rd(ps_rd), .ps_wr(ps_wr), .ps_addr(ps_addr), .ps_din(ps_din), .ps_bw(ps_bw),

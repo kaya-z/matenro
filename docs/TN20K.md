@@ -285,7 +285,8 @@ MS-DOS 版 Turbo Pascal 3.0 (`private/TurboPascal/MSDOS/TURBO.COM`) の画面の
 ## 4. 8088: MCL86 とその包み (`fpga/rtl/i8088_sub.v`)
 
 * **コア**: MicroCore Labs の MCL86 (Ted Fried、MIT 形式の表示)。`fpga/vendor/mcl86/` に `eu.v` と `biu_min.v` を無変更で置き、マイクロコードは `.coe` から `mcl86_ucode.hex` (4096 語 × 32 ビット) に直しました (README に出どころ)。EU の中のマイクロコード ROM は `eu4kx32.v` (BSRAM 8 ブロック)。サイクル数を実機の 8088 に合わせるモードで使います (`BIU_CLK_COUNTER_ZERO` はコアの出力のまま)。
-* **クロック**: BIU はシステムクロックで動き、「8088 の CLK」ピンを見て T1〜T4 を進めます。CLK はシステムクロックを `C88_DIV` 分周して作ります (54 MHz / 11 = 4.9 MHz)。XLINK の `XE_KHZ` は 4909 (= `$132D`)。
+* **クロック**: BIU はシステムクロックで動き、「8088 の CLK」ピンを見て T1〜T4 を進めます。CLK はシステムクロックを `C88_DIV` 分周して作ります (54 MHz / 7 = 7.714 MHz。XLINK の `XE_KHZ` は 7714 = `$1E22`)。
+* **MCL86 のタイミングの直し (2026-12-05):** 元の MCL86 は、バス周期の各相 (BIU の状態番号 1、4、`13h`、`19h`、`28h`、`2Fh`、`3Dh`、`45h`) と、命令の長さ (`clock_cycle_counter`。EU が「8088 のクロック数 × 20」を入れる) を、**コアクロックの数**で決めている。コアクロックが CLK の約 20 倍 (4.77 MHz に約 95 MHz) のときだけ正しい。54 MHz のコアでは、CLK を何分周にしても、実効は約 2.7 MHz 相当の 8088 だった (4.9 MHz の設定でも、7.7 MHz の設定でも、`mul` の列は 1.40 秒、レースは 66.1 秒)。RTL のシミュレーションで、分周 20 のとき `mul si` 127 CLK、`imul si` 143 CLK、`mov ax,imm` 4.2 CLK と、8088 の規格どおりになることを確かめた (コアクロックが CLK の 20 倍が設計の前提)。**直し方:** `fpga/vendor/mcl86/biu_min_ck.v` (元の `biu_min.v` の複製。無変更の `biu_min.v` は残す)。バス周期の各相が、CLK の立ち上がり・立ち下がりを待って進み、`clock_cycle_counter` は CLK の立ち上がりごとに 20 ずつ減る。`i8088_sub.v` の `CKLOCK` (既定 0) で選び、20K の `build.sh` は `C88LOCK=1` (既定) にする。結果 (実機、54 MHz ÷ 7 = 7.714 MHz): レースの 8088 は **66.1 秒から 30.3 秒** (約 2.2 倍)、`mul` を 20000 回の列は 1.398 秒から 0.698 秒、6809 は 114.3 秒のまま。8088 の自己判定 (`xltest88`) は RTL で通る。`clk81` の Fmax は 57.873 MHz (制約 57.857 MHz。**余裕は 0.016 MHz**)。注意: `mul si` は 139 CLK、`imul si` は 154 CLK で、規格の上限に近い (バス周期の待ち合わせの丸め)。CP/M-86、MS-DOS、Turbo Pascal は、この版ではまだ実機で確かめていない。
 * **バスサイクル** (最小モード。`IO/M` は I/O と割り込み応答で H):
 
 | サイクル | 動き |
@@ -306,7 +307,7 @@ MCL86 の EU は、マイクロコード ROM の出力 (BSRAM のクロックか
 |---|---|---|---|---|---|---|
 | 67.5 MHz | 9 / 14 | 66.745 MHz | **通らない** (最悪のスラック -0.167ns、7 本) | 7,754 | 4,944 | 9K と同じクロック。配置の選択 (`PLACE=0,2`) と `RETIME` でも変わらない |
 | 60 MHz | 8 / 12 | 60.631 MHz | 通る (余裕 0.63 MHz) | 7,668 | 4,874 | 6809 の E は 1.875 MHz、8088 は 5.0 MHz |
-| **54 MHz (既定)** | 7 / 11 | **56.582 MHz** (`xltest88`)、55.021 MHz (`boot`) | 通る (余裕 1.0〜2.6 MHz) | 7,731 | 4,920 | 6809 の E は 1.93 MHz、8088 は 4.9 MHz |
+| **54 MHz (既定)** | 7 / 7 (以前は 11) | **56.582 MHz** (`xltest88`)、55.021 MHz (`boot`) | 通る (余裕 1.0〜2.6 MHz) | 7,731 | 4,920 | 6809 の E は 1.93 MHz、8088 は 4.9 MHz |
 
 * 54 MHz の 2 つのビットストリーム (配置配線後、`impl/pnr/*.rpt.txt`): **`xltest88`** (6809 の試験 ROM が 8088 の自己判定を走らせる): Logic 7,731 / 20,736 (**38%**)、LUT 7,020、ALU 531、SSRAM 30、レジスタ 2,718 (18%)、CLS 4,920 / 10,368 (**48%**)、BSRAM 18 / 46 (40%: SP 1、SDPB 3、DPB 4、pROM 10)、I/O 15 / 66。**`boot`** (起動 ROM 256 バイト、SD カードから OS-9 を起動): Logic 7,727 (**38%**)、CLS 4,890 (47%)、BSRAM 17 / 46。負のスラックはどちらもありません。
 * **余裕が大きい**: 20K では Logic も CLS も半分以下で、9K のような窮屈さはありません。BSRAM もあと 29 ブロック (約 58KB) あります。HDMI (約 2,000 LUT) は載ります。
@@ -360,7 +361,7 @@ Tang Nano 20K を USB に接続し、**54 MHz のビットストリームを SRA
 * **カード**: `fpga/tn20k/scripts/mkdisk.sh` が `/d0` を作る (9K の `/d0` に `dos`、CP/M-86 の試験、`/d0/dos` の MS-DOS 2.0 の一式を足したもの)。9K のカード全体のイメージの先頭 1MB を差し替える: `sudo dd if=fpga/tn20k/build/matenro20k_l2.dsk of=/dev/sdX bs=1M count=1 conv=fsync`。**MS-DOS の作業用イメージは 360KB で `/d0` に置けないので、`dos -t=/d1/dostmp.img` で `/d1` (64MB) に置く。**
 * **SKK 辞書** (`jwp` の既定 `/d1/skk.dic`、UTF-8、約 5.6MB): `mkdisk.sh` が `SKK-JISYO.L` (`apt install skkdic`、場所は `SKKJISYO=`) から sim09 の `tools/mkskkdic.py -e utf8` で作り、`kanji.bin` と一緒に `/d1` に入れます。`/d1` だけを書き直すなら `sudo dd if=fpga/tn20k/build/matenro20k_d1.dsk of=/dev/sdX bs=1M seek=128 conv=fsync` (`/d0` は変わりません)。
 * **フラッシュ** (2026-11-19): `openFPGALoader -f` (`-b` なし、0.10.0) で書き、電源を入れ直して OS-9 が起動することを確かめた (`-f` は何も表示しない)。
-* **未確認**: 性能 (`etime` で MCL86 の 4.9 MHz 相当を測る)、`load xlink` のドライバを入れた場合。
+* **未確認**: 性能 (測った: 上の「MCL86 のタイミングの直し」)、`load xlink` のドライバを入れた場合。
 * **わかったこと**: 書き込み直後の UART に数文字の文字化けが出ることがある (`OOOKKHHHjymmm>`)。ツール (`openFPGALoader`) が JTAG を動かすときの雑音と見ている。UART を読む `cat` を 2 本同時に走らせると文字が欠ける (基板の不具合ではない)。
 
 ## 9. ファイル

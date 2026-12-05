@@ -20,6 +20,7 @@ build_rcache/Vtb_rcache: $(RTL)/rcache.v tb_rcache.v
 KHZHEX = $(shell python3 -c 'print("%04X" % ($(HZ) // 1000 // $(D88)))')
 PH ?= 9
 D88 ?= 14
+LOCK ?= 0
 HZ ?= 67500000
 # SIM09: the checkout of sim09 (git clone https://github.com/kaya-z/sim09 next to this repository, or SIM09=<its directory>), an absolute path:
 # the verilator build runs in other directories.  A path of sim09/fpga/tn9k is taken as it is (the older form).
@@ -30,7 +31,7 @@ endif
 A09   ?= $(SIM09)/../../tools/a09
 # the read cache of the 6809 (docs/TN20K.md 2.4 A) and the posted writes: make CACHEFLAGS= for the machine without them
 CACHEFLAGS ?= -DCACHE -DPOSTW
-SOCSRC = ../../rtl/rcache.v ../rtl/matenro_soc.v ../rtl/psram_arb4.v ../../rtl/i8088_sub.v ../../rtl/eu4kx32.v ../../vendor/mcl86/eu.v ../../vendor/mcl86/biu_min.v \
+SOCSRC = ../../rtl/rcache.v ../rtl/matenro_soc.v ../rtl/psram_arb4.v ../../rtl/i8088_sub.v ../../rtl/eu4kx32.v ../../vendor/mcl86/eu.v ../../vendor/mcl86/biu_min.v ../../vendor/mcl86/biu_min_ck.v \
          ../rtl/xlink.v ../rtl/shr_ap.v ../../rtl/sdram_ctl.v sdram_model.v sim_top.v \
          $(SIM09)/rtl/acia_uart.v $(SIM09)/rtl/timer_rtc.v $(SIM09)/rtl/sd_disk.v $(SIM09)/vendor/mc6809/mc6809i.v
 soc: build_soc/obj/Vsim_top
@@ -46,7 +47,7 @@ build_soc/rom.hex: ../test/xltest88.asm ../../../tests/i8088/core.asm
 build_soc/obj/Vsim_top: $(SOCSRC) build_soc/rom.hex $(SIM09)/sim/tb.cpp
 	verilator --cc --exe --build -O2 -j 8 -I$(SIM09)/rtl --top-module sim_top -Mdir build_soc/obj -DSUB8088 $(CACHEFLAGS) $(EXTRA_V) '-DUCODE_FILE="$(abspath ../../vendor/mcl86/mcl86_ucode.hex)"' \
 	  -Wno-fatal -Wno-lint -Wno-style -Wno-TIMESCALEMOD -Wno-UNOPTFLAT -Wno-CASEX -Wno-VARHIDDEN -Wno-WIDTH -Wno-INITIALDLY -Wno-BLKSEQ \
-	  -GROM_BASE=61440 -GROM_AW=12 -GROM_FILE='"$(abspath build_soc/rom.hex)"' -GFREERUN=0 -GPH_DIV=$(PH) -GC88_DIV=$(D88) -GCLK_HZ=$(HZ) -GMEMTEST=0 \
+	  -GROM_BASE=61440 -GROM_AW=12 -GROM_FILE='"$(abspath build_soc/rom.hex)"' -GFREERUN=0 -GPH_DIV=$(PH) -GC88_DIV=$(D88) -GC88_LOCK=$(LOCK) -GCLK_HZ=$(HZ) -GMEMTEST=0 \
 	  -CFLAGS "-O2" $(SOCSRC) $(SIM09)/sim/tb.cpp -o Vsim_top >/dev/null
 .PHONY: soc
 
@@ -61,7 +62,7 @@ build_boot/rom.hex:
 build_boot/obj/Vsim_top: $(SOCSRC) build_boot/rom.hex $(SIM09)/sim/tb.cpp
 	verilator --cc --exe --build -O2 -j 8 -I$(SIM09)/rtl --top-module sim_top -Mdir build_boot/obj -DSUB8088 $(CACHEFLAGS) '-DUCODE_FILE="$(abspath ../../vendor/mcl86/mcl86_ucode.hex)"' \
 	  -Wno-fatal -Wno-lint -Wno-style -Wno-TIMESCALEMOD -Wno-UNOPTFLAT -Wno-CASEX -Wno-VARHIDDEN -Wno-WIDTH -Wno-INITIALDLY -Wno-BLKSEQ \
-	  -GROM_BASE=65280 -GROM_AW=8 -GROM_FILE='"$(abspath build_boot/rom.hex)"' -GFREERUN=0 -GPH_DIV=$(PH) -GC88_DIV=$(D88) -GCLK_HZ=$(HZ) -GMEMTEST=0 \
+	  -GROM_BASE=65280 -GROM_AW=8 -GROM_FILE='"$(abspath build_boot/rom.hex)"' -GFREERUN=0 -GPH_DIV=$(PH) -GC88_DIV=$(D88) -GC88_LOCK=$(LOCK) -GCLK_HZ=$(HZ) -GMEMTEST=0 \
 	  -CFLAGS "-O2" $(SOCSRC) $(SIM09)/sim/tb.cpp -o Vsim_top >/dev/null
 .PHONY: boot
 
@@ -81,7 +82,7 @@ build_both/tv80s_cen.v: ../../sim/mk_tv80s_cen.sh
 build_both/obj/Vsim_top: $(BOTHSRC) build_both/rom.hex $(SIM09)/sim/tb.cpp
 	verilator --cc --exe --build -O2 -j 8 -I$(SIM09)/rtl --top-module sim_top -Mdir build_both/obj -DSUBBOTH '-DUCODE_FILE="$(abspath ../../vendor/mcl86/mcl86_ucode.hex)"' \
 	  -Wno-fatal -Wno-lint -Wno-style -Wno-TIMESCALEMOD -Wno-UNOPTFLAT -Wno-CASEX -Wno-VARHIDDEN -Wno-WIDTH -Wno-INITIALDLY -Wno-BLKSEQ \
-	  -GROM_BASE=65280 -GROM_AW=8 -GROM_FILE='"$(abspath build_both/rom.hex)"' -GFREERUN=0 -GPH_DIV=$(PH) -GC88_DIV=$(D88) -GCZ_DIV=$(CZ) -GCLK_HZ=$(HZ) -GMEMTEST=0 \
+	  -GROM_BASE=65280 -GROM_AW=8 -GROM_FILE='"$(abspath build_both/rom.hex)"' -GFREERUN=0 -GPH_DIV=$(PH) -GC88_DIV=$(D88) -GC88_LOCK=$(LOCK) -GCZ_DIV=$(CZ) -GCLK_HZ=$(HZ) -GMEMTEST=0 \
 	  -CFLAGS "-O2" $(BOTHSRC) $(SIM09)/sim/tb.cpp -o Vsim_top >/dev/null
 .PHONY: bothboot
 
@@ -139,7 +140,7 @@ $(KJ_DISK): kj.txt ../../../tools/build_cpm.sh ../../../os9/kanjild/kanjild.asm
 build_kj/obj/Vsim_top: $(SOCSRC) build_kj/rom.hex $(SIM09)/sim/tb.cpp sim_top.v
 	verilator --cc --exe --build -O2 -j 8 -I$(SIM09)/rtl --top-module sim_top -Mdir build_kj/obj -DSUB8088 $(CACHEFLAGS) -DHCTL -DDUMPKJ $(KJDEF) '-DUCODE_FILE="$(abspath ../../vendor/mcl86/mcl86_ucode.hex)"' \
 	  -Wno-fatal -Wno-lint -Wno-style -Wno-TIMESCALEMOD -Wno-UNOPTFLAT -Wno-CASEX -Wno-VARHIDDEN -Wno-WIDTH -Wno-INITIALDLY -Wno-BLKSEQ \
-	  -GROM_BASE=65280 -GROM_AW=8 -GROM_FILE='"$(abspath build_kj/rom.hex)"' -GFREERUN=0 -GPH_DIV=$(PH) -GC88_DIV=$(D88) -GCLK_HZ=$(HZ) -GMEMTEST=0 \
+	  -GROM_BASE=65280 -GROM_AW=8 -GROM_FILE='"$(abspath build_kj/rom.hex)"' -GFREERUN=0 -GPH_DIV=$(PH) -GC88_DIV=$(D88) -GC88_LOCK=$(LOCK) -GCLK_HZ=$(HZ) -GMEMTEST=0 \
 	  -CFLAGS "-O2" $(SOCSRC) $(SIM09)/sim/tb.cpp -o Vsim_top >/dev/null
 .PHONY: kjboot
 
@@ -197,7 +198,7 @@ $(GFX_DISK): gfx.txt ../../../tools/build_cpm.sh ../../../os9/gfx/gfx.asm
 build_gfx/obj/Vsim_top: $(SOCSRC) build_gfx/rom.hex $(SIM09)/sim/tb.cpp sim_top.v
 	verilator --cc --exe --build -O2 -j 8 -I$(SIM09)/rtl --top-module sim_top -Mdir build_gfx/obj -DSUB8088 $(CACHEFLAGS) -DHCTL -DDUMPFB '-DUCODE_FILE="$(abspath ../../vendor/mcl86/mcl86_ucode.hex)"' \
 	  -Wno-fatal -Wno-lint -Wno-style -Wno-TIMESCALEMOD -Wno-UNOPTFLAT -Wno-CASEX -Wno-VARHIDDEN -Wno-WIDTH -Wno-INITIALDLY -Wno-BLKSEQ \
-	  -GROM_BASE=65280 -GROM_AW=8 -GROM_FILE='"$(abspath build_gfx/rom.hex)"' -GFREERUN=0 -GPH_DIV=$(PH) -GC88_DIV=$(D88) -GCLK_HZ=$(HZ) -GMEMTEST=0 \
+	  -GROM_BASE=65280 -GROM_AW=8 -GROM_FILE='"$(abspath build_gfx/rom.hex)"' -GFREERUN=0 -GPH_DIV=$(PH) -GC88_DIV=$(D88) -GC88_LOCK=$(LOCK) -GCLK_HZ=$(HZ) -GMEMTEST=0 \
 	  -CFLAGS "-O2" $(SOCSRC) $(SIM09)/sim/tb.cpp -o Vsim_top >/dev/null
 .PHONY: gfxboot
 
@@ -214,7 +215,7 @@ $(FBDIR)/rom.hex:
 $(FBDIR)/obj/Vsim_top: $(FBSRC) $(FBDIR)/rom.hex $(SIM09)/sim/tb.cpp sim_top.v
 	verilator --cc --exe --build -O2 -j 8 -I$(SIM09)/rtl --top-module sim_top -Mdir $(FBDIR)/obj -DSUB8088 $(CACHEFLAGS) -DHCTL -DFBSOC $(if $(FBFIX),-DFBFIX) $(KJDEF) '-DUCODE_FILE="$(abspath ../../vendor/mcl86/mcl86_ucode.hex)"' \
 	  -Wno-fatal -Wno-lint -Wno-style -Wno-TIMESCALEMOD -Wno-UNOPTFLAT -Wno-CASEX -Wno-VARHIDDEN -Wno-WIDTH -Wno-INITIALDLY -Wno-BLKSEQ \
-	  -GROM_BASE=65280 -GROM_AW=8 -GROM_FILE='"$(abspath $(FBDIR)/rom.hex)"' -GFREERUN=0 -GPH_DIV=$(PH) -GC88_DIV=$(D88) -GCLK_HZ=$(HZ) -GMEMTEST=0 \
+	  -GROM_BASE=65280 -GROM_AW=8 -GROM_FILE='"$(abspath $(FBDIR)/rom.hex)"' -GFREERUN=0 -GPH_DIV=$(PH) -GC88_DIV=$(D88) -GC88_LOCK=$(LOCK) -GCLK_HZ=$(HZ) -GMEMTEST=0 \
 	  -CFLAGS "-O2" $(FBSRC) $(SIM09)/sim/tb.cpp -o Vsim_top >/dev/null
 .PHONY: fbsoc
 
@@ -260,7 +261,7 @@ $(SUB_DISK): gfxz80.txt gfx88.txt gfxdirect.txt gfxdirect88.txt ../../../tests/c
 build_gfxsub/obj/Vsim_top: $(SUBSRC) build_gfxsub/rom.hex $(SIM09)/sim/tb.cpp sim_top.v
 	verilator --cc --exe --build -O2 -j 8 -I$(SIM09)/rtl --top-module sim_top -Mdir build_gfxsub/obj -DSUBBOTH $(CACHEFLAGS) -DHCTL -DDUMPFB '-DUCODE_FILE="$(abspath ../../vendor/mcl86/mcl86_ucode.hex)"' \
 	  -Wno-fatal -Wno-lint -Wno-style -Wno-TIMESCALEMOD -Wno-UNOPTFLAT -Wno-CASEX -Wno-VARHIDDEN -Wno-WIDTH -Wno-INITIALDLY -Wno-BLKSEQ \
-	  -GROM_BASE=65280 -GROM_AW=8 -GROM_FILE='"$(abspath build_gfxsub/rom.hex)"' -GFREERUN=0 -GPH_DIV=$(PH) -GC88_DIV=$(D88) -GCZ_DIV=$(CZ) -GCLK_HZ=$(HZ) -GMEMTEST=0 \
+	  -GROM_BASE=65280 -GROM_AW=8 -GROM_FILE='"$(abspath build_gfxsub/rom.hex)"' -GFREERUN=0 -GPH_DIV=$(PH) -GC88_DIV=$(D88) -GC88_LOCK=$(LOCK) -GCZ_DIV=$(CZ) -GCLK_HZ=$(HZ) -GMEMTEST=0 \
 	  -CFLAGS "-O2" $(SUBSRC) $(SIM09)/sim/tb.cpp -o Vsim_top >/dev/null
 .PHONY: gfxsub
 

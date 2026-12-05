@@ -18,6 +18,8 @@
 //
 // Credits: MCL86 is not written by the Matenro authors (fpga/vendor/mcl86/README.md, CREDITS.md).
 module i8088_sub #(
+    parameter CKLOCK = 0,                    // 1: the CLK-locked BIU (fpga/vendor/mcl86/biu_min_ck.v), 0: the original
+    parameter CKRATIO = 20,                  // the core clocks per CLK that the microcode counts in (with CKLOCK = 1)
     parameter CLKDIV = 14,                   // 8088 CLK = clk / CLKDIV (the BIU needs CLK slower than clk by 4 or more)
     parameter [16:0] CLK_KHZ = 17'd67500     // clk in kHz
 ) (
@@ -95,6 +97,9 @@ module i8088_sub #(
     always @(posedge clk) nmi_sr <= {nmi_sr[2:0], sub_nmi};
     wire nmi_pin = |nmi_sr;
 
+    // CKLOCK = 0: MCL86 as it is (the timing in core clocks: right for a core clock of 20 times the CLK only); 1: biu_min_ck.v (the bus cycle and the
+    // length of an instruction follow the CLK pin: the CPU is as fast as CLK says, up to a CLK of a quarter of the core clock)
+    generate if (CKLOCK == 0) begin : g_biu
     biu_min biu (
         .CORE_CLK_INT(clk), .CLK(cpu_clk), .RESET_INT(biu_rst), .READY_IN(ready_in), .NMI(nmi_pin), .INTR(sub_int),
         .INTA_n(inta_n), .ALE(ale), .RD_n(rd_n), .WR_n(wr_n), .IOM(iom), .DTR(dtr), .DEN(den), .AD_OE(ad_oe),
@@ -105,6 +110,18 @@ module i8088_sub #(
         .PFQ_TOP_BYTE(pfq_top_byte), .PFQ_EMPTY(pfq_empty), .PFQ_ADDR_OUT(pfq_addr_out),
         .BIU_REGISTER_ES(biu_reg_es), .BIU_REGISTER_SS(biu_reg_ss), .BIU_REGISTER_CS(biu_reg_cs), .BIU_REGISTER_DS(biu_reg_ds),
         .BIU_REGISTER_RM(biu_reg_rm), .BIU_REGISTER_REG(biu_reg_reg), .BIU_RETURN_DATA(biu_return_data));
+    end else begin : g_biu
+    biu_min_ck #(.RATIO(CKRATIO)) biu (
+        .CORE_CLK_INT(clk), .CLK(cpu_clk), .RESET_INT(biu_rst), .READY_IN(ready_in), .NMI(nmi_pin), .INTR(sub_int),
+        .INTA_n(inta_n), .ALE(ale), .RD_n(rd_n), .WR_n(wr_n), .IOM(iom), .DTR(dtr), .DEN(den), .AD_OE(ad_oe),
+        .AD_OUT(ad_out), .AD_IN(ad_in),
+        .EU_BIU_COMMAND(eu_biu_command), .EU_BIU_DATAOUT(eu_biu_dataout), .EU_REGISTER_R3(eu_register_r3), .EU_PREFIX_LOCK(eu_prefix_lock),
+        .BIU_DONE(biu_done), .BIU_CLK_COUNTER_ZERO(biu_clk_counter_zero), .BIU_SEGMENT(biu_segment), .BIU_NMI_CAUGHT(biu_nmi_caught),
+        .BIU_NMI_DEBOUNCE(biu_nmi_debounce), .BIU_INTR(biu_intr),
+        .PFQ_TOP_BYTE(pfq_top_byte), .PFQ_EMPTY(pfq_empty), .PFQ_ADDR_OUT(pfq_addr_out),
+        .BIU_REGISTER_ES(biu_reg_es), .BIU_REGISTER_SS(biu_reg_ss), .BIU_REGISTER_CS(biu_reg_cs), .BIU_REGISTER_DS(biu_reg_ds),
+        .BIU_REGISTER_RM(biu_reg_rm), .BIU_REGISTER_REG(biu_reg_reg), .BIU_RETURN_DATA(biu_return_data));
+    end endgenerate
 
     mcl86_eu_core eu (
         .CORE_CLK_INT(clk), .RESET_INT(biu_rst), .TEST_N_INT(1'b1),

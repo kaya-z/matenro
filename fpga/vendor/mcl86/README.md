@@ -10,3 +10,6 @@ Cycle accurate Intel 8088 core by Ted Fried, MicroCore Labs.
 * License: the repository has no LICENSE file, but every RTL file carries the notice "Copyright (c) 2020 Ted Fried" with the MIT license
   text (permission to use, copy, modify, merge, publish, distribute, sublicense and sell, provided that the copyright notice and the permission
   notice are included in all copies).  Both files keep that notice.  The microcode is part of the same project.
+
+* `biu_min_ck.v` (Matenro project, 2026-12-05): a copy of `biu_min.v` whose bus cycle and instruction length follow the CLK pin instead of counting core clocks (the
+  original is right only for a core clock of about 20 times the CLK).  Used by fpga/rtl/i8088_sub.v with `CKLOCK = 1`.  The MIT notice is kept; the change is told at the top.

@@ -128,7 +128,7 @@ Hello from CP/M-80 on the Z80
 | | **Tang Nano 20K** | Tang Nano 9K |
 |---|---|---|
 | サブ CPU | Z80 と 8088 (`subsel` で切り替え) | Z80 のみ |
-| システムクロック | 54 MHz (6809 は約 1.93 MHz、Z80 は 7.7 MHz、8088 は 4.9 MHz) | 67.5 MHz (6809 は 1.875 MHz、Z80 は 7.5 MHz) |
+| システムクロック | 54 MHz (6809 は約 1.93 MHz、Z80 は 7.7 MHz、8088 は 7.7 MHz (CLK。MCL86 を CLK に合わせて直した版) ) | 67.5 MHz (6809 は 1.875 MHz、Z80 は 7.5 MHz) |
 | メモリ (2 MB が OS-9 とサブ CPU の共有) | パッケージ内の SDRAM (8 MB。2 MB の上は漢字のデータと画面) | PSRAM 2 MB |
 | 画面 | UART と、HDMI (文字 80 × 25、漢字、320 × 240 のフレームバッファ) | UART のみ |
 | 使える CP/M・DOS | CP/M-80、CP/M-86、MS-DOS 1.25 / 2.0 | CP/M-80 |
@@ -806,7 +806,7 @@ TV80=<TV80 のファイルのあるディレクトリ> SIM09=<sim09 の場所> f
 | システムクロック | | 54 MHz | 67.5 MHz |
 | 6809 | 2MHz (既定) | 約 1.93MHz (54MHz ÷ 28) | 1.875MHz (67.5MHz ÷ 36) |
 | Z80 | 8MHz (既定) | 7.7MHz (54MHz ÷ 7) | 7.5MHz (67.5MHz ÷ 9) |
-| 8088 | 8MHz | 4.9MHz (54MHz ÷ 11) | なし |
+| 8088 | 8MHz | 7.7MHz (54MHz ÷ 7。以前は 4.9MHz (÷ 11) だが、MCL86 のタイミングが CLK ではなくコアクロックで決まっていて、実効は約 2.7MHz だった。2026-12-05 に直した) | なし |
 | RAM | 物理 2MB を共有 | SDRAM の 2MB を共有 (上は漢字と画面) | PSRAM 2MB を共有 |
 | 画面 | 端末 | UART と HDMI | UART |
 | OS-9 | `-rom os9v2.rom` + ディスク | SD から起動 | SD から起動 |

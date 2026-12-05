@@ -56,7 +56,7 @@ sim09 自身が参考にしたもの (sim09 の `CREDITS.md` より。これら�
 
 ## Tang Nano 20K 版 (fpga/tn20k) で使う他人のコード
 
-* **MCL86** (Ted Fried、MicroCore Labs、各ファイルの先頭に MIT 形式の著作権表示): 8088 のコア。`fpga/vendor/mcl86/` に `eu.v` と `biu_min.v` を**無変更で**、マイクロコード `mcl86_ucode.hex` (`MCL86_Microcode_Xilinx_Version_4.coe` を 1 行 1 語に直したもの) を置いた。出どころとコミットは `fpga/vendor/mcl86/README.md`。
+* **MCL86** (Ted Fried、MicroCore Labs、各ファイルの先頭に MIT 形式の著作権表示): 8088 のコア。`biu_min_ck.v` は、`biu_min.v` を複製して、バス周期と命令の長さを CLK に合わせて直したもの (2026-12-05。MIT の著作権表示は残してある)。`fpga/vendor/mcl86/` に `eu.v` と `biu_min.v` を**無変更で**、マイクロコード `mcl86_ucode.hex` (`MCL86_Microcode_Xilinx_Version_4.coe` を 1 行 1 語に直したもの) を置いた。出どころとコミットは `fpga/vendor/mcl86/README.md`。
 * **Tang Nano 20K のピン**: Sipeed の `sipeed/TangNano-20K-example` の `.cst` (クロック 4、S1 88、S2 87、LED 15-20、UART 69/70、SD カード 80-85) から**数字だけ**を読んだ (`nestang` は GPL v3 なので、そのコード (SDRAM コントローラ `sdram.v` など) は**使っていない**。`fpga/rtl/sdram_ctl.v` は SDR SDRAM の仕様 (JEDEC のコマンド) から自分で書いた)。
 * **FX68K** (Jorge Cwik、GPL v3、`https://github.com/ijor/fx68k`): MC68008 の既定のコア (サイクルが正確な MC68000。`fpga/tn20k/rtl/m68008_fx_sub.v` が包む)。リポジトリには**入れていません** (`private/fx68k/`、`tools/mk_fx68k.py` が Verilator と Gowin 用に変換します)。GPL v3 なので、この版のビットストリームを配るときは、FX68K のソースと、変換 (`mk_fx68k.py`) も渡す必要があります。
 * **ao68000** (Aleksander Osman、Simplified BSD、2010): MC68008 のコア (`fpga/tn20k/rtl/m68008_sub.v` が包む)。リポジトリには**入れていません** (`private/ao68000/`、`tools/mk_ao68000.py` が Gowin 用に変換します)。
