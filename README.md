@@ -29,7 +29,7 @@ MC6809 側は [sim09](https://github.com/kaya-z/sim09) をベースにしてい�
 * 8088 では、CP/M-86 のほかに **MS-DOS 1.25 と 2.0 が動きます** (OS-9 のコマンド `dos`。カーネルと `COMMAND` は Microsoft が公開したものを組むか、そのまま使います。`EDLIN`、`DEBUG`、`DATE`/`TIME`、プリンタ、ディスクイメージ。使い方は [docs/MANUAL.md](docs/MANUAL.md) の 6.8、設計は [docs/DESIGN.md](docs/DESIGN.md) の 18 章)。**`cpm` のように OS-9 のコマンドラインから `dos -v=2 -a=dosrun2.img tbasic` で DOS のプログラムも実行できます** (実行モード、MANUAL 6.9: OS-9 のカレントディレクトリのファイルを DOS のディスクに出し入れします)。**`/d0/dos` にカーネルと BIOS とイメージがあれば、`dos tbasic` や `dos copy in.txt out.txt` だけで動きます** (いまのディレクトリに無いものは `/d0/dos/` から探し、MS-DOS 2.0 を選びます。実機で確認)。
 * Linux (Debian 12) で動く C のプログラムです (gcc、make)。
 * **FPGA 版 Tang Nano 9K (Z80 のみ) は動いています** ([docs/FPGA.md](docs/FPGA.md)): sim09 の SoC に Z80 をつないだもの (6809 コア + PSRAM + SD + XLINK + Z80、`fpga/tn9k/`) を作り、**実機で OS-9 Level 2 が SD カードから起動し、`cpm` で CP/M-80 のプログラムが動きます**。6809 は E = 1.875 MHz、Z80 は 7.5 MHz (システムクロック 67.5 MHz の 1/36 と 1/9) です。実機で HI-TECH C のコンパイル (`cc80`) と ZEXDOC (Z80 の命令 67 項目、約 3 時間) が通りました。LUT は 92% (CLS 96%。ほぼ満杯で、配置配線の結果で実機が止まることがあった: docs/FPGA_RESOURCES.md)、電源投入時に PSRAM の検査 (`Memory >>>>… OK 2048K`、約 4.5 秒) をします。タイミングは 67.5 MHz に収めていて、実機は 74.25 MHz でも動きましたが、ツールのモデルでは余裕が小さいです ([docs/FPGA_RESOURCES.md](docs/FPGA_RESOURCES.md))。XLINK (`fpga/rtl/xlink.v`) と Z80 (`fpga/rtl/z80_soc.v`) は Verilator でも C のシミュレータと同じ結果を確認しています (`make -C fpga/sim`)。8088 は 9K に載らないので、20K の版です (次の項目)。
-* **FPGA 版 Tang Nano 20K (Z80 と 8088、HDMI) も実機で動いています** ([docs/TN20K.md](docs/TN20K.md)): 6809 + Z80 + 8088 (MCL86) と HDMI を載せた SoC (`fpga/tn20k/`) です。メモリはパッケージ内の SDRAM (OS-9 とサブ CPU が共有する 2MB。上は漢字と画面)、システムクロックは 54 MHz (6809 は E = 約 1.9 MHz、Z80 は 7.7 MHz、8088 は 4.9 MHz) です。ビットストリームはフラッシュに書けます (`openFPGALoader -f`)。Z80 と 8088 は OS-9 から `subsel z80` / `subsel 8088` で切り替えて使います (同時には動かしません)。実機で、OS-9 Level 2 の SD カードからの起動、CP/M-80、CP/M-86、MS-DOS 1.25 / 2.0 (OS-9 の `dos` コマンド。Tiny BASIC など)、HDMI の文字画面、漢字 (`kanjild`)、320×240・256 色のフレームバッファと文字の重ね表示 (`gfx`) を確かめました。CP/M-80、CP/M-86、MS-DOS のプログラムからは、6809 に頼む (BDOS 112、`INT E2h`) か、フレームバッファをメモリとして直接書いて描けます ([docs/MANUAL.md](docs/MANUAL.md) の 6.8)。資源と Fmax は [docs/FPGA_RESOURCES.md](docs/FPGA_RESOURCES.md) の 7 章です。
+* **FPGA 版 Tang Nano 20K (Z80 と 8088、HDMI) も実機で動いています** ([docs/TN20K.md](docs/TN20K.md)): 6809 + Z80 + 8088 (MCL86) と HDMI を載せた SoC (`fpga/tn20k/`) です。メモリはパッケージ内の SDRAM (OS-9 とサブ CPU が共有する 2MB。上は漢字と画面)、システムクロックは 54 MHz (6809 は E = 約 1.9 MHz、Z80 は 7.7 MHz、8088 は CLK に合わせた 7.7 MHz (54 MHz ÷ 7)) です。ビットストリームはフラッシュに書けます (`openFPGALoader -f`)。Z80 と 8088 は OS-9 から `subsel z80` / `subsel 8088` で切り替えて使います (同時には動かしません)。実機で、OS-9 Level 2 の SD カードからの起動、CP/M-80、CP/M-86、MS-DOS 1.25 / 2.0 (OS-9 の `dos` コマンド。Tiny BASIC など)、HDMI の文字画面、漢字 (`kanjild`)、320×240・256 色のフレームバッファと文字の重ね表示 (`gfx`) を確かめました。CP/M-80、CP/M-86、MS-DOS のプログラムからは、6809 に頼む (BDOS 112、`INT E2h`) か、フレームバッファをメモリとして直接書いて描けます ([docs/MANUAL.md](docs/MANUAL.md) の 6.8)。資源と Fmax は [docs/FPGA_RESOURCES.md](docs/FPGA_RESOURCES.md) の 7 章です。
 
 **使い方は [docs/MANUAL.md](docs/MANUAL.md)** (ユーザーマニュアル。シミュレータ、20K、9K の別に書いています)。実機のビットストリームの作り方と SD カードの作り方は、MANUAL の 9、10 章です。詳しい設計: [docs/DESIGN.md](docs/DESIGN.md)。クレジット: [CREDITS.md](CREDITS.md)。
 
@@ -128,13 +128,13 @@ Hello from CP/M-80 on the Z80
 ```
 
 8088 のときは `-sub 8088` で起動して `cpm hello86.cmd abc` です。CP/M の CCP/BDOS/BIOS の実物は動かさない BDOS レベルの互換で、実物のソフトは
-ZEXDOC (Z80 の命令、67 項目)、HI-TECH C 3.09 のコンパイラ、Turbo Pascal 3.0 (編集、コンパイル、実行、保存)、Digital Research の `STAT` `ASM` `LOAD` `PIP` `ED` `DDT` と `MBASIC` 5.21 で確かめました。制約と仕組みは [docs/DESIGN.md](docs/DESIGN.md) の 12 章に書きました。
+ZEXDOC (Z80 の命令、67 項目)、HI-TECH C 3.09 のコンパイラ、Turbo Pascal 3.0 (編集、コンパイル、実行、保存)、Digital Research の `STAT` `ASM` `LOAD` `PIP` `ED` `DDT` と `MBASIC` 5.21 で確かめました (Z80 の実機では SD の `/d1` のファイルで、2026-12-05)。制約と仕組みは [docs/DESIGN.md](docs/DESIGN.md) の 12 章に書きました。
 
 ### CP/M-68K と MC68008
 
 **MC68008** (FPGA 版は **FX68K** (サイクルが正確な 68000) を、MC68008 の 8 ビットのバスに包んだもの。クロックは 7.714 MHz (54 MHz ÷ 7)。ao68000 も選べます。シミュレータは Musashi で、実機とのサイクルの差は 2% 以内) も、サブ CPU として差し込めます (`-sub 68008`、XID = 3)。FPGA 版は、Tang Nano 20K に **Z80 と 68008** を載せるビルド (`SUBS=z80_68k fpga/tn20k/scripts/build.sh boot`、OS-9 から `subsel 68008`) です (システムクロック 54 MHz、68008 は 54 ÷ 7 = 7.714 MHz (67.5 MHz では HDMI の絵に横線が出た)。8088 とは載せ替えです。FX68K は GPL v3 で、リポジトリには入れていません: [CREDITS.md](CREDITS.md))。
 
-* **`cpm`** が `.68k` (CP/M-68K の実行ファイル。再配置あり・なし) を動かします。BDOS の入口は `TRAP #2`。ファイルとコンソールは、CP/M-80 / CP/M-86 と同じエンジンです。BDOS 47 (連鎖)・50 (BIOS 直接)・59 (プログラム読み込み)・61〜63 も動きます。
+* **`cpm`** が `.68k` (CP/M-68K の実行ファイル。再配置あり・なし) を動かします。BDOS の入口は `TRAP #2`。ファイルとコンソールは、CP/M-80 / CP/M-86 と同じエンジンです。BDOS 47 (連鎖)・50 (BIOS 直接)・59 (プログラム読み込み)・61〜63 に加え、27 (割り当てベクタ)・31 (ディスクパラメータ)・46 (空き容量) も動き、Digital Research の `STAT` がそのまま使えます (ファイル検索 17/18 は 16 KB の拡張ごと、ブロック番号つきで返します)。未実装は 44 (複数セクタ) と 45 (エラーモード) です。
 * **C**: CP/M-68K 1.3 の Alcyon C (`cp68 c068 c168 as68 lo68`) が、そのまま動きます。`cc68 hello` で `hello.c` から `hello.68k` まで。
 * **Pascal**: Pascal/MT+ 3.3 (Digital Research) が動きます。`pc68 test1` で `test1.pas` から `test1.68k` まで。
 * **道具**: 68k のアセンブラは binutils-m68k-linux-gnu (`tools/asm68k.sh`)。コンパイラ一式は `tools/cpm68k_d1.sh` が `/d1` に入れ、C と Pascal の自己試験をシミュレータで行います。
@@ -241,7 +241,7 @@ fpga/tn20k/     Tang Nano 20K の SoC (rtl/ に 20K 専用の matenro_soc.v な�
 * FM-11 の実際のマンハッタンシステムとの互換性 (考え方だけを借りています)。
 * FPGA 版の **RTC** (載せられますが、書いていません)。
 * FPGA のタイミングの余裕は小さいです (9K は 67.5 MHz で 0.1〜0.5 ns、20K は 54 MHz に対して Fmax が 58.4 MHz)。実機では問題なく動いていますが、RTL を変えるたびに配置配線の結果が変わるので、毎回 `Total Negative Slack Summary` を見てください。
-* 実物の CP/M ソフトでの検証は ZEXDOC、HI-TECH C、Turbo Pascal 3.0、DR の標準ツールと MBASIC です (WordStar など他は未確認)。CP/M の CCP/BDOS/BIOS の実物、BIOS のディスクの入口 (コンソールの入口だけ用意)、複数ドライブ、ワイルドカードの名前変更は未対応。
+* 実物の CP/M ソフトでの検証は ZEXDOC、HI-TECH C、Turbo Pascal 3.0、DR の標準ツールと MBASIC です (CP/M-68K は DR の `STAT`。WordStar など他は未確認)。CP/M の CCP/BDOS/BIOS の実物、BIOS のディスクの入口 (コンソールの入口だけ用意)、複数ドライブ、ワイルドカードの名前変更は未対応。
 * MS-DOS は 1.25 と 2.0 だけです (2.0 のカーネルは Microsoft が公開した完成品を使います)。IBM PC 用の `BASIC.COM` は動きません。MS-DOS は 8088 を載せた 20K の実機とシミュレータで動きます (9K にはありません)。
 * MC68008 は、20 ビットのアドレスとバイト幅のバスを、FX68K (16 ビットのバス) の外側で作り、ワードのアクセスは 8 クロック、バイトは 4 クロックに伸ばします (`fpga/tn20k/rtl/m68008_fx_sub.v`。ao68000 版は `m68008_sub.v`)。CP/M-68K は BDOS レベルの互換で、非連続配置 (`$601B`) は読めません。実物のソフトは、Alcyon C と Pascal/MT+ 3.3 だけで確かめました。68000 のシミュレータのコア (Musashi) と、CP/M-68K と Pascal/MT+ は、このリポジトリに入っていません (入手先は [CREDITS.md](CREDITS.md))。
 * シミュレータの待ちのモデルは近似です。命令の中のバスサイクルの順序や、割り込みの入り方などは、実機と同じではありません。8088 のクロック数は、プリフェッチキューを作っていないので近似で、命令の基準は Intel の資料です。
