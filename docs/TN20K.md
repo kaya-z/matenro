@@ -362,6 +362,7 @@ Tang Nano 20K を USB に接続し、**54 MHz のビットストリームを SRA
 * **カード**: `fpga/tn20k/scripts/mkdisk.sh` が `/d0` を作る (9K の `/d0` に `dos`、CP/M-86 の試験、`/d0/dos` の MS-DOS 2.0 の一式を足したもの)。9K のカード全体のイメージの先頭 1MB を差し替える: `sudo dd if=fpga/tn20k/build/matenro20k_l2.dsk of=/dev/sdX bs=1M count=1 conv=fsync`。**MS-DOS の作業用イメージは 360KB で `/d0` に置けないので、`dos -t=/d1/dostmp.img` で `/d1` (64MB) に置く。**
 * **SKK 辞書** (`jwp` の既定 `/d1/skk.dic`、UTF-8、約 5.6MB): `mkdisk.sh` が `SKK-JISYO.L` (`apt install skkdic`、場所は `SKKJISYO=`) から sim09 の `tools/mkskkdic.py -e utf8` で作り、`kanji.bin` と一緒に `/d1` に入れます。`/d1` だけを書き直すなら `sudo dd if=fpga/tn20k/build/matenro20k_d1.dsk of=/dev/sdX bs=1M seek=128 conv=fsync` (`/d0` は変わりません)。
 * **フラッシュ** (2026-11-19): `openFPGALoader -f` (`-b` なし、0.10.0) で書き、電源を入れ直して OS-9 が起動することを確かめた (`-f` は何も表示しない)。
+* **CP/M の純正ツールの実機確認 (2026-12-05、20K のカード v1.4、`/d1` 上のファイル):** Z80 (`subsel z80`、`cpm`) で DRI の `STAT`、`PIP`、`ASM`、`LOAD`、`ED`、`DDT` が動いた (ED と DDT は利用者が確認)。68008 の CP/M-68K の `STAT` ほかも動いた。`ASM` が `/d1` のソースで `NO SOURCE FILE PRESENT`、`LOAD` が固まったのは、ASM がパス 2 でソースを閉じずに開き直し、RBF が同じファイルの二重オープンを断ったため (ホストのディレクトリでは起きず、試験を通っていた)。BDOS 15 で同名の開いたテキストファイルを先に閉じて直した (155d741)。同じ名前を 2 つの FCB で同時に開く使い方では、先の FCB が閉じる。今回の BDOS 変更の不具合ではなく、以前からあった。試験は `/d1` のファイルでも ASM / LOAD を動かすのが望ましい。
 * **未確認**: 性能 (測った: 上の「MCL86 のタイミングの直し」)、`load xlink` のドライバを入れた場合。
 * **わかったこと**: 書き込み直後の UART に数文字の文字化けが出ることがある (`OOOKKHHHjymmm>`)。ツール (`openFPGALoader`) が JTAG を動かすときの雑音と見ている。UART を読む `cat` を 2 本同時に走らせると文字が欠ける (基板の不具合ではない)。
 
