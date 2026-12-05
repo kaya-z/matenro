@@ -625,6 +625,23 @@ def os9_cpm68(tmp):
     check('CP/M-68K: the Z80 says (subsel 68008) to a .68K program', 'the sub CPU is the Z80 (subsel 68008)' in out, out[-300:])
 
 
+def os9_f83(tmp):
+    """F83 (68000 Forth 83, public domain; not part of this project: private/CPM68K_forth/x/F83.68K, MATENRO_F83): a program linked at $500 that uses
+    the BIOS directly (TRAP #3: console status, input, output) and its own echo"""
+    f83 = os.environ.get('MATENRO_F83', os.path.join(ROOT, 'private', 'CPM68K_forth', 'x', 'F83.68K'))
+    if not os.path.isdir(OS9) or not os.path.exists(f83):
+        print('skip F83 for CP/M-68K (MATENRO_F83: the file F83.68K)')
+        return
+    probe = run([SIM, '-sub', '68008', '-nt', '-maxcount', '1', '-rom', os.path.join(OS9, 'os9v2.rom')]).stdout.decode(errors='replace')
+    if 'unknown sub CPU' in probe:
+        return
+    sc = ['send "cpm F83.68K\\r"', 'expect "Modified"', 'send "\\r"', 'expect "ok"', 'send "1 2 + . 7 6 * . cr\\r"', 'expect " 42 "',
+          'send ": sq dup * ; 12 sq . cr\\r"', 'expect "144"', 'send "bye\\r"', 'expect "OS9:"']
+    out, d = os9_session(tmp, 'f83', '68008', {'F83.68K': open(f83, 'rb').read()}, sc, timeout=100)
+    check('CP/M-68K: F83 at $500 (BIOS by TRAP #3): the banner, 1 2 + . and 7 6 * . give 3 and 42, a new word, bye',
+          'Forth 83' in out and ' 3 42 ' in out and '144' in out and '1 2 + . 7 6 * . cr 3' in out, out[-500:])
+
+
 def os9_pas68(tmp):
     """Pascal/MT+ 3.3 for CP/M-68K (not part of this project: private/CPM68K/pas, mtplus68.zip of the Unofficial CP/M Web site, and LO68.REL of
     CP/M-68K 1.3 in private/CPM68K/x/DISK3): pc68 compiles TEST1.PAS (the root and, by BDOS 47, the overlay) and links it, the program runs"""
@@ -980,6 +997,7 @@ def main():
         os9_dos2(tmp)
         os9_subsel(tmp)
         os9_cpm68(tmp)
+        os9_f83(tmp)
         os9_pas68(tmp)
     finally:
         shutil.rmtree(tmp, ignore_errors=True)

@@ -1,5 +1,5 @@
 * SPDX-License-Identifier: MIT
-* cpm68load.asm version 1.4 (2026-12-05)
+* cpm68load.asm version 1.5 (2026-12-05)
 *
 * CP/M-68K on the MC68008 sub CPU: the loader of a .68k file, the request / reply of the BDOS calls
 * and the BDOS functions that are only in CP/M-68K (47 50 59 61 62 63).
@@ -615,11 +615,13 @@ f68_bios lbsr  ptrparm
          rts                         the others: 0
 fb_boot  clr   func,u                warm boot: the program ends
          rts
-fb_const clra
-         clrb
-         rts
-fb_conin lbra  f_conin
-fb_conout lda   sect+5,u              P1: the character (the low byte of the long)
+fb_const lbsr  rawon                the terminal is raw from the first BIOS call: no echo (F83 echoes by itself)
+         clr   r_al,u                $FF if a key is there (F83 waits for it before it reads)
+         lbra  f_const
+fb_conin lbsr  rawon
+         lbra  f_conin
+fb_conout lbsr  rawon
+         lda   sect+5,u              P1: the character (the low byte of the long)
          sta   parl,u
          lbra  f_conout
 fb_geti  lda   iobyte,u

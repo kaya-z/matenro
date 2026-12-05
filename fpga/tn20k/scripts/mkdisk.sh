@@ -21,6 +21,10 @@ cp -r "$SIM09/os9/level2/cmds" "$T/v0/cmds"
 CMDS="cpm cc68 pc68 xrun reboot etime duo bdos bdostest xlink x0 cpp80 cc80 dos subsel kanjild gfx mand09 ball09 cube09"
 for n in $CMDS; do cp "$T/b/$n" "$T/v0/cmds/$n"; done
 python3 "$ROOT/tools/z80asm.py" "$ROOT/tests/cpm/hello.asm" -o "$T/v0/hello.com" > /dev/null
+# F83 (68000 Forth 83, public domain; not in the repository: private/CPM68K_forth/x/F83.68K, F83=...), if it is there: cpm F83.68K
+F83=${F83:-$ROOT/private/CPM68K_forth/x/F83.68K}
+F83FILE=
+if [ -f "$F83" ]; then cp "$F83" "$T/v0/F83.68K"; F83FILE=F83.68K; fi
 for n in hello86 fileio86 line86; do
   nasm -f bin "$ROOT/tests/cpm/$n.asm" -o "$T/$n.bin"
   python3 "$ROOT/tools/mkcmd.py" 8080 "$T/$n.bin" "$T/v0/$n.cmd"
@@ -75,7 +79,7 @@ dd if="$T/rom/os9v2_tn20k.rom" of="$OUT" bs=256 seek=1100 conv=notrunc status=no
     echo "send \"copy /v0/cmds/$n /d0/cmds/$n\\r\""; echo 'expect "OS9:"'
     echo "send \"attr /d0/cmds/$n e pe r pr\\r\""; echo 'expect "OS9:"'
   done
-  for f in hello.com hello86.cmd fileio86.cmd line86.cmd sum8088.bin sum68k.bin bench68_1.bin bench68_2.bin bench68_3.bin bench68_4.bin hello68.68k cat68.68k hello68r.68k cat68r.68k misc68r.68k ret68r.68k ill68r.68k mand88.bin mand68.bin stars88.bin cube88.bin gdemo.com gdemo86.cmd gdirect.com gdirect86.cmd zloop.com; do
+  for f in hello.com hello86.cmd fileio86.cmd line86.cmd sum8088.bin sum68k.bin bench68_1.bin bench68_2.bin bench68_3.bin bench68_4.bin hello68.68k cat68.68k hello68r.68k cat68r.68k misc68r.68k ret68r.68k ill68r.68k mand88.bin mand68.bin stars88.bin cube88.bin gdemo.com gdemo86.cmd gdirect.com gdirect86.cmd zloop.com $F83FILE; do
     echo "send \"del /d0/$f\\r\""; echo 'expect "OS9:"'
     echo "send \"copy /v0/$f /d0/$f\\r\""; echo 'expect "OS9:"'
   done
