@@ -65,3 +65,4 @@ sim09 自身が参考にしたもの (sim09 の `CREDITS.md` より。これら�
 * **Pascal/MT+ 3.3 for CP/M-68K** (Digital Research、Lineo の許諾、The Unofficial CP/M Web site の `mtplus68.zip`): `pc68` が動かす Pascal コンパイラ。リポジトリには**入れていません** (`private/CPM68K/pas`)。
 * **CMOC 0.1.100 / lwtools 4.25** (Pierre Sarrazin、GPL v3 / William Astle、GPL v3): `bench/pi800` の 6809 側のコンパイルに**使うだけ**です (リポジトリには入れていません)。
 * **bcc** (Bruce's C compiler、GPL v2、Debian の `bcc` パッケージ): 8088 側の `pi800` のコンパイルに**使うだけ**です。
+* **CP/M のディスクイメージのドライブ** (`os9/cpm/cpmimg.asm`、`tools/cpmimg.py`、MIT、Shin'ichi KAYANUMA): 一緒にある one_borad_FM-11 (`kaya-z/one_borad_FM-11`、FM-11 のワンボード版) で作ったものを、エンジンの `IMGV` の条件つきで取り込んだ。`cpm -i=` / `-w` の処理も同じ出どころ。

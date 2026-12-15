@@ -241,6 +241,9 @@ def os9_cpmapps(tmp):
     for n in os.listdir(cp):
         if n.upper() in ('ASM.COM', 'LOAD.COM', 'PIP.COM', 'STAT.COM', 'ED.COM', 'DDT.COM', 'MBASIC.COM'):
             files[n.lower()] = open(os.path.join(cp, n), 'rb').read()
+    img = os.path.join(tmp, 'blank2d.img')
+    subprocess.run([sys.executable, os.path.join(ROOT, 'tools', 'cpmimg.py'), 'blank', img], check=True, stdout=subprocess.DEVNULL)
+    files['t.img'] = open(img, 'rb').read()
     files['hi.asm'] = (b'BDOS\tEQU\t5\n\tORG\t100H\n\tMVI\tC,9\n\tLXI\tD,MSG\n\tCALL\tBDOS\n\tRET\n'
                        b"MSG:\tDB\t'ASM AND LOAD WORK',13,10,'$'\n\tEND\n")
     out, d = os9_session(tmp, 'cpmapps', 'z80', files, [
@@ -251,6 +254,7 @@ def os9_cpmapps(tmp):
         'send "cpm ed.com ednew.txt\\r"', 'expect "*"', 'send "I\\r"', 'sleep 500000', 'send "Hello from ED\\r\\x1a"', 'sleep 500000',
         'send "E\\r"', 'expect "OS9:"', 'send "list ednew.txt\\r"', 'expect "OS9:"',
         'send "cpm ddt.com hi.com\\r"', 'expect "-"', 'send "L100\\r"', 'sleep 800000', 'send "G0\\r"', 'expect "OS9:"',
+        'send "cpm -w -i=B:/v0/t.img pip.com b:x.txt=hi.asm\\r"', 'expect "OS9:"',
         'send "cpm mbasic.com\\r"', 'expect "Ok"', 'send "PRINT 2+3\\r"', 'expect "Ok"',
         'send "10 FOR I=1 TO 3: PRINT I*I: NEXT I\\r"', 'sleep 800000', 'send "RUN\\r"', 'expect "Ok"',
         'send "SAVE \\"T1.BAS\\"\\r"', 'expect "Ok"', 'send "NEW\\r"', 'expect "Ok"', 'send "LOAD \\"T1.BAS\\"\\r"', 'expect "Ok"',
@@ -259,6 +263,10 @@ def os9_cpmapps(tmp):
           'Space:' in out and 'ASM AND LOAD WORK' in out and 'END OF ASSEMBLY' in out and 'BYTES READ' in out, out[-1000:])
     check('CP/M tools: PIP (copy a file, to the console), STAT with a pattern, ED (a new file is written and listed)',
           'ASM AND LOAD WORK' in out and "COPY.ASM" in out and 'HELLO FROM ED' in out, out[-1000:])
+    r = subprocess.run([sys.executable, os.path.join(ROOT, 'tools', 'cpmimg.py'), 'ls', os.path.join(d, 'v0', 't.img')], stdout=subprocess.PIPE)
+    c = subprocess.run([sys.executable, os.path.join(ROOT, 'tools', 'cpmimg.py'), 'check', os.path.join(d, 'v0', 't.img')], stdout=subprocess.DEVNULL)
+    check('CP/M disk image (cpm -w -i=B:image): PIP copies a file to B:, the image is a valid CP/M 2D disk with X.TXT',
+          b'X.TXT' in r.stdout and c.returncode == 0, r.stdout.decode(errors='replace'))
     check('CP/M tools: DDT (loads a program, lists it as 8080 code), MBASIC (calculates, runs a program, SAVE / LOAD of the tokenized form)',
           'DDT VERS 2.2' in out and 'MVI  C,09' in out and 'BASIC-80 Rev. 5.21' in out and ' 5 ' in out
           and ' 9 ' in out and out.count('10 FOR I=1 TO 3: PRINT I*I: NEXT I') >= 2, out[-1000:])

@@ -46,6 +46,7 @@ edition  set   1
 
          use   cpmdefs.asm
 GFXV     set   1
+IMGV     set   1
 
          mod   eom,name,tylg,atrv,start,size
 
@@ -58,8 +59,19 @@ name     fcs   /cpm/
          use   shim68.inc
          use   shim68c.inc
 
+         ifne  IMGV
+msgusage fcc   "usage: cpm [-b -d -k -p=dir -m=B:dir -w -i=B:image] file [arguments]"
+         endc
+         ifeq  IMGV
 msgusage fcc   "usage: cpm [-b -d -k -p=dir -m=B:dir] file [arguments]"
+         endc
          fcb   C$CR
+         ifne  IMGV
+msgimg   fcc   "cpm: cannot open the image (-i=)"
+         fcb   C$CR
+msgimsz  fcc   "cpm: the image is not a 2D CP/M disk of 327680 bytes"
+         fcb   C$CR
+         endc
 msgnosub fcc   "cpm: no Z80 or 8088 sub CPU"
          fcb   C$CR
 msgfile  fcc   "cpm: cannot read the program file"
@@ -132,9 +144,20 @@ opt1d    cmpa  #'D'
          inc   dbg,u
          bra   opt1
 opt1k    cmpa  #'K'
+         ifne  IMGV
+         bne   opt1w
+         endc
+         ifeq  IMGV
          bne   opt2
+         endc
          inc   keep,u
          bra   opt1
+         ifne  IMGV
+opt1w    cmpa  #'W'                v0.3: -w: the images that follow are opened for update
+         bne   opt2
+         inc   imgw,u
+         bra   opt1
+         endc
 opt2     cmpa  #'M'
          bne   opt2p
          lda   ,x+                   -m=B:/d1   drive B: is the directory /d1
@@ -170,7 +193,77 @@ om3      lda   ,x
          bne   om3
 om4      clr   ,y
          lbra  opt1
-opt2p    cmpa  #'P'
+opt2p
+         ifne  IMGV
+         cmpa  #'I'                v0.2: -i=B:/d1/CPM2D00.IMG  drive B: is the CP/M disk image
+         lbne  opt2q
+         lda   ,x+                   '='
+         lda   ,x+
+         lbsr  upcase
+         suba  #'B'                  B ... P (A is the current directory)
+         lbmi  usage
+         cmpa  #14
+         lbhi  usage
+         adda  #2                    the drive + 1
+         pshs  a
+         leay  drvtab,u
+         ldb   #NDRV
+oi1      tst   ,y
+         beq   oi2
+         leay  DRVSZ,y
+         decb
+         bne   oi1
+         leas  1,s
+         lbra  usage                 too many
+oi2      stb   tmp8,u                NDRV - the index of the entry
+         puls  a
+         sta   ,y+
+         lda   ,x+                   ':'
+         stx   tmp16,u               the path
+         ldb   #DRVSZ-2
+oi3      lda   ,x
+         cmpa  #' '
+         beq   oi4
+         cmpa  #C$CR
+         beq   oi4
+         sta   ,y+
+         leax  1,x
+         decb
+         bne   oi3
+oi4      clr   ,y
+         pshs  x
+         ldx   tmp16,u
+         lda   #READ.
+         tst   imgw,u
+         beq   oi5
+         lda   #UPDAT.
+oi5      os9   I$Open
+         bcs   oierr
+         sta   tmp8b,u
+         ldb   #SS.Size
+         pshs  u
+         os9   I$GetStt
+         tfr   u,d
+         puls  u
+         bcs   oierr
+         cmpx  #$0005                327680 = $50000
+         bne   oisz
+         cmpd  #0
+         bne   oisz
+         lda   #NDRV
+         suba  tmp8,u
+         leay  drvimg,u
+         ldb   tmp8b,u
+         stb   a,y
+         puls  x
+         lbra  opt1
+oierr    leax  msgimg,pcr
+         lbra  say
+oisz     leax  msgimsz,pcr
+         lbra  say
+opt2q
+         endc
+         cmpa  #'P'
          lbne  usage
          lda   ,x+                   '='
          leay  tooldir,u

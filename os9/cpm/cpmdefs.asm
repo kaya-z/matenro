@@ -45,6 +45,7 @@ DRVSZ    equ   33
 SHSZ     equ   13
 
 GFXV     set   0                 1 in cpm: the graphics variables are in the data area
+IMGV     set   0                 1 in cpm: the drives of CP/M disk images (cpm -i=, cpmimg.asm)
 
 RQZ80    equ   $FC80
 RQ88     equ   $0600

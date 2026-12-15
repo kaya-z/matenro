@@ -89,6 +89,27 @@ pfxlen   rmb   1                    the length of drvdir
 drvtab   rmb   NDRV*DRVSZ          the drives that are mapped: drive + 1 (0 = free), the path of the directory
 drvdir   rmb   40                   the directory of the drive and the user area of the FCB, with a / behind
 dirpath  rmb   40                   the same for the directory scans (no / at the end; "." for the current directory)
+         ifne  IMGV
+drvimg   rmb   NDRV                 v0.2: the OS-9 path of the image of each drvtab entry (0 = a directory drive)
+dcpath   rmb   1                    v0.2: the image whose directory is in dcache (0 = none)
+impath   rmb   1                    v0.2: the image of the call
+imsrch   rmb   1                    v0.2: a search of an image drive is on (1 = by the name, 2 = every entry)
+imspath  rmb   1                    v0.2: the image of the search
+imsi     rmb   1                    v0.2: the next entry of the scan
+imany    rmb   1                    v0.2: any extent (ex = '?')
+imgrp    rmb   2                    v0.2: the group (extent number >> 1) to find
+lkpath   rmb   1                    v0.2: the last lookup of imgrd: image (0 = none), group, user, name, entry
+lkgrp    rmb   2
+lkuser   rmb   1
+lkname   rmb   11
+lkent    rmb   2
+imgw     rmb   1                    v0.3: -w: the images are opened for update (0 = read only)
+imnew    rmb   1                    v0.3: the entry of the write is a new one
+imnb     rmb   1                    v0.3: the write took a new block
+imidx    rmb   1                    v0.3: the index of the block in the entry (0 ... 15)
+imblk    rmb   1                    v0.3: the block of the write
+imfree   rmb   2                    v0.3: the entry of the write (dcache)
+         endc
 clrend   equ   .                    (the data area from slots to here is cleared at the start)
 tname    rmb   12
 cbuf     rmb   256
@@ -107,6 +128,9 @@ rawf     rmb   1                 the terminal is in the raw mode (see rawon)
 oldopt   rmb   32                the options of the terminal before
 sect     rmb   128
 iobuf    rmb   256
+         ifne  IMGV
+dcache   rmb   4096                 v0.2: the directory of an image (128 entries)
+         endc
          ifne  GFXV
          use   gfxvars.inc
          endc

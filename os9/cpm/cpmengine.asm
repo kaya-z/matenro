@@ -979,7 +979,12 @@ f_dpb    lda   subty,u
          bne   dpb9
          ldd   #$FD00
          lbsr  setlin16
+         ifne  IMGV
+         lbsr  dpbsel                an image drive: dpbimg
+         endc
+         ifeq  IMGV
          leax  dpbtab,pcr
+         endc
          ldy   #15
          lbsr  wrsub
          ldd   #$FD00
@@ -1041,6 +1046,11 @@ f_alloc  lda   subty,u
 fa00
          tst   islib,u
          lbne  fa_no
+         ifne  IMGV
+         clra                        an image drive
+         lbsr  imgdrv
+         lbcc  imgav
+         endc
          clr   fcb+F_DR,u            the current drive
          ldd   #8                    the directory
          std   rec,u
@@ -1173,6 +1183,11 @@ fa_no    rts
 * 30 set file attributes: the high bit of the first character of the type (t1') = read only.  OS-9: the write
 * permission of the owner and of the public (SS.FD, like the command attr).
 f_sattr  lbsr  getfcb
+         ifne  IMGV
+         lda   fcb+F_DR,u            an image drive
+         lbsr  imgdrv
+         lbcc  imgsat
+         endc
          lbsr  mkname
          lda   #WRITE.
          leax  pname,u
@@ -1480,7 +1495,12 @@ fu_get   lda   curuser,u
          sta   r_al,u
          lbra  retA
 
+         ifne  IMGV
+f_ro     lbra  imgrov                29 the R/O vector: the image drives
+         endc
+         ifeq  IMGV
 f_ro     rts
+         endc
 
 * 24 login vector: the bits of the drives that exist (A, and the mapped ones)
 f_login  ldd   #1
@@ -1798,7 +1818,12 @@ sk1      lslb
          rts
 
 * read record `rec` into the DMA buffer.  Carry set at the end of the file.
-rdrec    lbsr  seekrec
+rdrec
+         ifne  IMGV
+         tst   fcb+F_PATH,u          a file of an image
+         lbmi  imgrd
+         endc
+         lbsr  seekrec
          leax  sect,u                 fill with ^Z
          ldb   #128
          lda   #$1A
@@ -1822,7 +1847,12 @@ rdeof    orcc  #1
          rts
 
 * write the DMA buffer as record `rec`
-wrrec    lbsr  ptrdma
+wrrec
+         ifne  IMGV
+         tst   fcb+F_PATH,u          a file of an image
+         lbmi  imgwr
+         endc
+         lbsr  ptrdma
          leax  sect,u
          ldy   #128
          lbsr  rdsub
@@ -1921,6 +1951,11 @@ shkill   lbsr  shfind
 shk9      rts
 
 f_open   lbsr  getfcb
+         ifne  IMGV
+         lda   fcb+F_DR,u            an image drive
+         lbsr  imgdrv
+         lbcc  imgopen
+         endc
          clr   fcb+F_SLOT,u
          clr   fcb+F_TSLOT,u
          lbsr  isstd
@@ -1992,6 +2027,9 @@ fe_wr    lda   #2
 f_close  lbsr  getfcb
          lda   fcb+F_PATH,u
          beq   fc9
+         ifne  IMGV
+         lbmi  fc2                   a file of an image: nothing is open
+         endc
          ldb   fcb+F_TSLOT,u
          bne   tclose
          ldb   fcb+F_SLOT,u
@@ -2040,6 +2078,11 @@ tc2      lda   cvt,u
          lbra  putfcb
 
 f_make   lbsr  getfcb
+         ifne  IMGV
+         lda   fcb+F_DR,u            an image drive
+         lbsr  imgdrv
+         lbcc  imgmake
+         endc
          clr   fcb+F_SLOT,u
          clr   fcb+F_TSLOT,u
          lbsr  isstd
@@ -2178,6 +2221,11 @@ dw9      lda   ,s+
 dw8      rts
 
 f_delete lbsr  getfcb
+         ifne  IMGV
+         lda   fcb+F_DR,u            an image drive
+         lbsr  imgdrv
+         lbcc  imgdel
+         endc
          lbsr  haswild
          lbcs  delwild
          lbsr  mkname
@@ -2192,6 +2240,11 @@ f_delete lbsr  getfcb
 * directory entry; here the new file is made, the old one is copied into it and deleted.  Result 0, or 255 (the old file
 * is not there, or the new name exists already).  (Turbo Pascal renames the source to .BAK when it saves.)
 f_rename lbsr  getfcb
+         ifne  IMGV
+         lda   fcb+F_DR,u            an image drive
+         lbsr  imgdrv
+         lbcc  imgren
+         endc
          lbsr  rnclose
          lbsr  mkname
          lbsr  shkill
@@ -2346,6 +2399,11 @@ sr68     stb   fcb+F_R0,u
 
 * compute file size: the record count goes to r0 r1 r2
 f_fsize  lbsr  getfcb
+         ifne  IMGV
+         lda   fcb+F_DR,u            an image drive
+         lbsr  imgdrv
+         lbcc  imgfs
+         endc
          clr   tmp8,u
 * an open binary file: ask its path (a second open is refused, E$Share, when the first one is for update)
          lda   fcb+F_PATH,u
@@ -2402,6 +2460,12 @@ fz1      sta   fcb+F_R0,u
 
 * search for a file: first / next.  The matches are produced from the OS-9 directory `.`
 f_sfirst lbsr  getfcb
+         ifne  IMGV
+         clr   imsrch,u
+         lda   fcb+F_DR,u            an image drive
+         lbsr  imgdrv
+         lbcc  imgsf
+         endc
          lda   fcb+F_DR,u
          sta   srchdr,u               the drive of the search (BDOS 18 uses it)
          lda   fcb+F_EX,u
@@ -2428,7 +2492,12 @@ sf2      lbsr  calcdir
          os9   I$Open
          lbcs  fo_err
          sta   srchdir,u
-f_snext  lda   srchdir,u              (BDOS 18 has no valid FCB: STAT passes 0; the drive is that of BDOS 17)
+f_snext
+         ifne  IMGV
+         tst   imsrch,u              the search is on an image drive
+         lbne  imgsn
+         endc
+         lda   srchdir,u              (BDOS 18 has no valid FCB: STAT passes 0; the drive is that of BDOS 17)
          lbeq  fo_err
          lda   srchdr,u
          sta   fcb+F_DR,u
@@ -2739,3 +2808,7 @@ upcase   cmpa  #'a'
          bhi   up9
          suba  #$20
 up9      rts
+
+         ifne  IMGV
+         use   cpmimg.asm
+         endc
