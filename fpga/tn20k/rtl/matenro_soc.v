@@ -1102,13 +1102,18 @@ module matenro_soc #(
     // ---------------------------------------------------------------- the LEDs (active low)
     // LED2: card ready (steady) / card failed (blinking); LED4: the OS has been started
     assign reboot_req = reboot_r;
+    // LED3 (card busy): an SD command takes only ~1 ms, too short to see.  Stretch it (retriggerable, 2^20 clocks = ~20 ms at 54 MHz) so that
+    // each access flashes and a run of accesses stays lit.
+    reg [19:0] sd_hold = 20'd0;
+    always @(posedge clk) sd_hold <= sd_active ? {20{1'b1}} : (sd_hold != 20'd0 ? sd_hold - 1'b1 : 20'd0);
+    wire sd_led = (sd_hold != 20'd0);
 `ifdef SUBBOTH
     // the second display (S2): LED0 = the Z80 is enabled, LED1 = the 8088 is enabled (SUBBOTH: only one of them is on the cross link)
     assign led = led_mode ? ~{4'b0000, xl_on && sel8, xl_on && !sel8}
 `else
     assign led = led_mode ? ~{5'b00000, xl_on}
 `endif
-                          : ~{pwroff, osrun, sd_active, sd_fail ? hb[22] : sd_ready, run, hb[23]};
+                          : ~{pwroff, osrun, sd_led, sd_fail ? hb[22] : sd_ready, run, hb[23]};
 
     // the status word of the debug UART (dbg_uart, DEBUG=1) and the watchdog of the board: what holds the CPU
     //   15 xl_wait  14 xl_rcap  13 xw_act  12 m0_req  11 zm_req  10 ps_busy  9 mem_pend  8 acia_pend
